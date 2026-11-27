@@ -15,9 +15,27 @@ jobs:
   api-tests:
     runs-on: [ self-hosted, Windows, X64 ]
     timeout-minutes: 30
+    env:
+      # 真实口令不入库，从仓库 Settings→Secrets 注入（config/settings.py 会优先读这些环境变量）
+      TPSHOP_USERNAME: ${{ secrets.TPSHOP_USERNAME }}
+      TPSHOP_PASSWORD: ${{ secrets.TPSHOP_PASSWORD }}
+      TPSHOP_DB_PASSWORD: ${{ secrets.TPSHOP_DB_PASSWORD }}
+      # 本机运行时资产目录（_runtime/_libs 不入库，从这台机器链接进 checkout）
+      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\DSH\DSH_project\TPSHOP接口自动化测试项目' }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
+
+      - name: 链接本机运行时资产（_runtime / _libs 不入库）
+        shell: cmd
+        run: |
+          if not exist _runtime mklink /J _runtime "%TPSHOP_ASSETS%\_runtime"
+          if not exist _libs mklink /J _libs "%TPSHOP_ASSETS%\_libs"
+
+      - name: 生成 config.yaml（真实口令由 Secrets/环境变量注入）
+        shell: bash
+        run: |
+          if [ ! -f config/config.yaml ]; then cp config/config.example.yaml config/config.yaml; fi
 
       - name: 安装依赖（本机 pip 受限时可回退到项目内置 _libs，run.py 会自动加载）
         shell: bash
