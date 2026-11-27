@@ -26,9 +26,10 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 链接本机运行时资产（_runtime / _libs 不入库）
+      - name: 链接本机运行时资产（_app / _runtime / _libs 不入库）
         shell: cmd
         run: |
+          if not exist _app mklink /J _app "%TPSHOP_ASSETS%\_app"
           if not exist _runtime mklink /J _runtime "%TPSHOP_ASSETS%\_runtime"
           if not exist _libs mklink /J _libs "%TPSHOP_ASSETS%\_libs"
 
