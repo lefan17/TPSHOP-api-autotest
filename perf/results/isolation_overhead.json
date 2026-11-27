@@ -1,0 +1,22 @@
+{
+  "n": 30,
+  "residue_users": 0,
+  "read_ms": {
+    "p50": 0.62,
+    "p95": 1.03
+  },
+  "insert_ms": {
+    "p50": 2.67,
+    "p95": 4.15
+  },
+  "select_uid_ms": {
+    "p50": 1.59,
+    "p95": 2.21
+  },
+  "cleanup3del_ms": {
+    "p50": 3.18,
+    "p95": 4.44
+  },
+  "provision_total_ms_p50": 4.88,
+  "cleanup_total_ms_p50": 3.18
+}

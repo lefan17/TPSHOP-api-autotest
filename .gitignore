@@ -1,0 +1,27 @@
+# ===== 运行时产物 =====
+__pycache__/
+*.py[cod]
+.pytest_cache/
+logs/
+reports/
+
+# ===== 本地环境（体积大 / 与本机绑定，不提交）=====
+_app/
+_runtime/
+_libs/
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.iml
+
+# ===== 系统 =====
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ===== 本地敏感配置（真实口令不入库）=====
+config/config.yaml
+
+# ===== 备份 / 临时 =====
+*.bak-*

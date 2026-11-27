@@ -1,0 +1,117 @@
+# -*- coding: utf-8 -*-
+"""
+启动/停止被测系统（TPSHOP + PHP 内置服务器）
+============================================
+用法：
+    python start_server.py          启动（后台隐藏窗口，不弹黑框）
+    python start_server.py --stop   停止
+    python start_server.py --status 查看状态
+
+为什么要这个脚本？
+被测项目是 PHP 写的，跑接口测试前必须先有一个能访问的 HTTP 服务。
+PHP 自带内置服务器（php -S），不需要装 Nginx/Apache，适合本地测试。
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parent
+APP_DIR = ROOT / "_app" / "www"
+PHP_EXE = ROOT / "_runtime" / "php74" / "php.exe"
+PHP_INI = ROOT / "_runtime" / "php74" / "php.ini"
+PID_FILE = ROOT / "_runtime" / "server.pid"
+LOG_FILE = ROOT / "_runtime" / "php-server.log"
+HOST, PORT = "127.0.0.1", 8080
+BASE_URL = f"http://{HOST}:{PORT}"
+
+
+def is_up() -> bool:
+    """判断服务是否在监听。
+
+    注意：只要能拿到 HTTP 响应（含 4xx/5xx）就说明 PHP 进程在监听、不是"没起来"。
+    旧实现用 status_code < 500，导致后端返回 500 时被误判为"未启动"，进而误报"启动超时"。
+    """
+    try:
+        requests.get(BASE_URL + "/", timeout=3)
+        return True
+    except Exception:
+        return False
+
+
+def start() -> int:
+    if is_up():
+        print(f"[OK] 服务已在运行：{BASE_URL}")
+        return 0
+    for path, desc in ((APP_DIR, "被测项目目录"), (PHP_EXE, "PHP 可执行文件")):
+        if not path.exists():
+            print(f"[ERROR] 找不到{desc}：{path}")
+            return 2
+
+    creationflags = 0
+    if sys.platform == "win32":
+        # CREATE_NO_WINDOW：后台隐藏窗口启动，不打扰用户
+        creationflags = subprocess.CREATE_NO_WINDOW
+
+    cmd = [
+        str(PHP_EXE),
+        "-c", str(PHP_INI),
+        "-S", f"{HOST}:{PORT}",
+        str(APP_DIR / "router.php"),
+    ]
+    with open(LOG_FILE, "ab") as log:
+        proc = subprocess.Popen(
+            cmd,
+            cwd=str(APP_DIR),
+            stdout=log,
+            stderr=log,
+            creationflags=creationflags,
+        )
+    PID_FILE.write_text(str(proc.pid), encoding="utf-8")
+    print(f"[..] 正在启动 PHP 内置服务器（PID {proc.pid}），日志：{LOG_FILE}")
+
+    for _ in range(20):
+        if is_up():
+            print(f"[OK] 启动成功：{BASE_URL}")
+            return 0
+        time.sleep(0.5)
+    print("[ERROR] 启动超时，请查看日志：", LOG_FILE)
+    return 1
+
+
+def stop() -> int:
+    if not PID_FILE.exists():
+        print("[WARN] 没有找到 PID 文件，服务可能不是本脚本启动的")
+        return 1
+    pid = int(PID_FILE.read_text(encoding="utf-8").strip())
+    subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
+    PID_FILE.unlink(missing_ok=True)
+    print(f"[OK] 已停止服务（PID {pid}）")
+    return 0
+
+
+def status() -> int:
+    print(f"服务状态：{'运行中' if is_up() else '未启动'}  {BASE_URL}")
+    return 0 if is_up() else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="启动/停止 TPSHOP 被测服务")
+    parser.add_argument("--stop", action="store_true", help="停止服务")
+    parser.add_argument("--status", action="store_true", help="查看状态")
+    args = parser.parse_args()
+
+    if args.stop:
+        return stop()
+    if args.status:
+        return status()
+    return start()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

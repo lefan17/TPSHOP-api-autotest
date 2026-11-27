@@ -1,0 +1,7 @@
+# 研发 / CI 额外依赖（运行时依赖见 requirements.txt）
+# 注意：
+#   1) 本项目 php -S 是单进程、且 cart/address 夹具共用固定测试账号(user_id=4575)，
+#      并行会互相清数据，所以 pytest-xdist 默认「不启用」，仅为将来做账号隔离后预留。
+#   2) 本机 pip 受限时无需安装：run.py 会把 _libs 加入 sys.path。
+pytest-xdist>=3.6
+ruff>=0.6

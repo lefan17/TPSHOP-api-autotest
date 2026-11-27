@@ -1,0 +1,60 @@
+name: tpshop-api-tests
+
+# 说明：
+#   - 本工作流必须放在「仓库根目录」的 .github/workflows/ 下（GitHub 只认仓库根，放子目录不触发）。
+#   - 被测系统是本地部署的 TPSHOP(PHP 7.4 + MySQL)，无法用 GitHub 托管跑，必须用「自托管 Windows runner」，
+#     且该 runner 上要有：Python 3.12、项目内 _runtime/php74、可连的 MySQL 库 tpshop5.0。
+#   - 命令与本地等价（见 README「如何运行」）：start_server.py 起服务 → run.py 跑 pytest → allure 报告。
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  api-tests:
+    runs-on: [ self-hosted, Windows, X64 ]
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装依赖（本机 pip 受限时可回退到项目内置 _libs，run.py 会自动加载）
+        shell: bash
+        run: |
+          python -m pip install -r requirements.txt -r requirements-dev.txt \
+            || echo "[WARN] pip 安装失败，回退使用 _libs（run.py 已内置路径）"
+
+      - name: 启动被测系统并做健康检查
+        shell: bash
+        run: |
+          python start_server.py
+          python start_server.py --status
+
+      - name: 执行接口用例（JUnit + Allure 双报告）
+        shell: bash
+        run: |
+          python run.py --no-report --junitxml=reports/junit.xml
+
+      - name: 生成 Allure HTML 报告
+        if: always()
+        shell: bash
+        run: |
+          allure generate reports/allure-results -o reports/allure-report --clean || true
+
+      - name: 上传测试产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tpshop-test-reports
+          path: |
+            reports/junit.xml
+            reports/allure-results
+            reports/allure-report
+            logs/
+          retention-days: 14
+
+      - name: 停止被测系统
+        if: always()
+        shell: bash
+        run: python start_server.py --stop

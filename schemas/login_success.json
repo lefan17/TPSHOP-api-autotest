@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TPSHOP 登录成功响应",
+  "description": "对应 POST /Mobile/User/do_login 成功时的返回结构（只约束关键字段，其余字段允许扩展）",
+  "type": "object",
+  "required": ["status", "msg", "result"],
+  "properties": {
+    "status": { "type": "integer", "const": 1 },
+    "msg": { "type": "string" },
+    "result": {
+      "type": "object",
+      "required": ["user_id", "mobile", "nickname"],
+      "properties": {
+        "user_id": { "type": ["integer", "string"] },
+        "mobile": { "type": "string" },
+        "nickname": { "type": "string" },
+        "email": { "type": "string" },
+        "user_money": { "type": ["string", "number"] },
+        "pay_points": { "type": ["integer", "string"] }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

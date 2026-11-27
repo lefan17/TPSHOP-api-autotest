@@ -1,0 +1,51 @@
+TPSHOP 接口自动化测试项目 · 运行说明
+====================================
+
+这是一个"完整可运行"的副本：被测系统、PHP 运行时、Python 依赖都在本文件夹里，
+换台电脑只要装了 Python 3.8+ 和 MySQL 就能跑（MySQL 里需要有 tpshop5.0 库）。
+
+一、先跑起来（3 步）
+--------------------
+1) 启动被测系统（后台运行，不会弹黑框）：
+       python start_server.py
+
+2) 跑全部用例并生成报告：
+       python run.py
+
+3) 打开测试报告：
+       reports\allure-report\index.html      （双击，用浏览器打开）
+
+二、常用命令
+------------
+    python run.py -m smoke                 只跑冒烟用例（5 条核心链路）
+    python run.py -k login                 只跑名字带 login 的用例
+    python run.py testcases/test_cart.py   只跑购物车模块
+    python run.py --no-report              不生成报告
+    python start_server.py --status        查看被测服务状态
+    python start_server.py --stop          停止被测服务
+
+三、目录说明
+------------
+    run.py                  一键入口：健康检查 → 跑用例 → 生成报告
+    start_server.py         启动/停止被测系统（PHP 内置服务器，端口 8080）
+    config/                 配置（被测地址、测试账号、数据库连接）
+    api/                    接口层：一个模块一个类
+    common/                 HTTP 客户端、断言、数据库、测试数据、日志
+    testcases/              用例：登录/商品/购物车/地址/订单
+    data/                   数据驱动用的 YAML
+    docs/                   详细说明书
+    接口自动化测试项目说明书.md   ← 初学者从这里开始看
+    reports/                 allure HTML 报告（每次 run.py 会重新生成）
+    _app/www/               被测系统 TPSHOP 源码
+    _runtime/               PHP 7.4 + php.ini + 服务日志
+    _libs/                  Python 依赖（wheel 解压版，run.py 自动加载）
+
+四、注意事项
+------------
+* 端口 8080 同一时间只能有一个服务。如果别处已经开着一个，先执行
+  python start_server.py --stop，或者停掉另一个。
+* 数据库需要本机 MySQL 已启动，库名 tpshop5.0，账号 root / 123456
+  （在 config/config.yaml 里改）。
+* 终端里中文可能显示成乱码，那是 Windows 终端编码问题；
+  日志文件 logs/ 和报告里的中文都是正常的。
+* 想看每一步的讲解，打开 接口自动化测试项目说明书.md（约 1000 行，逐文件、逐调用链）。
