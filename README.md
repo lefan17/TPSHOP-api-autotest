@@ -60,7 +60,7 @@ FristProject/
 │   ├── db_client.py        # 数据库工具（查询校验）
 │   ├── data_factory.py     # 测试数据工厂（随机手机号、地址）
 │   └── logger.py           # 日志
-├── testcases/              # 用例层（合计 64 条：61 通过 + 3 xfail）
+├── testcases/              # 用例层（合计 71 条，全部通过）
 │   ├── conftest.py         # 全局夹具（登录态、数据清理、健康检查）
 │   ├── test_login.py       # 登录（9 条）
 │   ├── test_login_data_driven.py  # 数据驱动登录（6 条）
@@ -70,7 +70,9 @@ FristProject/
 │   ├── test_order.py       # 订单（5 条）
 │   ├── test_order_flow.py  # 订单全链路：下单→DB断言→取消（3 条）
 │   ├── test_api_basics.py  # 接口基础/健壮性（2 条）
-│   └── test_common.py      # 通用健壮性（5 条）
+│   ├── test_common.py      # 通用健壮性（5 条）
+│   ├── test_auth_token.py  # 复杂鉴权 Token 流程（5 条）
+│   └── test_contract.py    # JSON Schema 契约测试（2 条）
 ├── data/login_cases.yaml   # 数据驱动用例数据
 ├── docs/                   # 详细说明书
 ├── logs/                   # 运行日志
