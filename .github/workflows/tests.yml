@@ -4,6 +4,9 @@ name: tpshop-api-tests
 #   - 本工作流必须放在「仓库根目录」的 .github/workflows/ 下（GitHub 只认仓库根，放子目录不触发）。
 #   - 被测系统是本地部署的 TPSHOP(PHP 7.4 + MySQL)，无法用 GitHub 托管跑，必须用「自托管 Windows runner」，
 #     且该 runner 上要有：Python 3.12、项目内 _runtime/php74、可连的 MySQL 库 tpshop5.0。
+#   - 所有 run 步骤统一用 shell: cmd（Windows 原生），不依赖 git-bash/WSL：
+#     本机 self-hosted runner 的 PATH 里 "bash" 会解析到失效的 WSL 存根(C:\Windows\system32\bash.exe)，
+#     用 shell: bash 会在 runner 上直接报 “WSL ... execvpe(/bin/bash) failed”。cmd 最稳。
 #   - 命令与本地等价（见 README「如何运行」）：start_server.py 起服务 → run.py 跑 pytest → allure 报告。
 on:
   push:
@@ -34,32 +37,32 @@ jobs:
           if not exist _libs mklink /J _libs "%TPSHOP_ASSETS%\_libs"
 
       - name: 生成 config.yaml（真实口令由 Secrets/环境变量注入）
-        shell: bash
+        shell: cmd
         run: |
-          if [ ! -f config/config.yaml ]; then cp config/config.example.yaml config/config.yaml; fi
+          if not exist config\config.yaml copy config\config.example.yaml config\config.yaml
 
       - name: 安装依赖（本机 pip 受限时可回退到项目内置 _libs，run.py 会自动加载）
-        shell: bash
+        shell: cmd
         run: |
-          python -m pip install -r requirements.txt -r requirements-dev.txt \
-            || echo "[WARN] pip 安装失败，回退使用 _libs（run.py 已内置路径）"
+          python -m pip install -r requirements.txt -r requirements-dev.txt || echo [WARN] pip install failed, fallback to bundled _libs (run.py already adds it to sys.path)
 
       - name: 启动被测系统并做健康检查
-        shell: bash
+        shell: cmd
         run: |
-          python start_server.py
+          python start_server.py || exit /b 1
           python start_server.py --status
 
       - name: 执行接口用例（JUnit + Allure 双报告）
-        shell: bash
+        shell: cmd
         run: |
           python run.py --no-report --junitxml=reports/junit.xml
 
       - name: 生成 Allure HTML 报告
         if: always()
-        shell: bash
+        shell: cmd
         run: |
-          allure generate reports/allure-results -o reports/allure-report --clean || true
+          if exist reports\allure-report rmdir /s /q reports\allure-report
+          allure generate reports\allure-results -o reports\allure-report || echo [WARN] allure generate failed (results still in reports\allure-results)
 
       - name: 上传测试产物
         if: always()
@@ -75,5 +78,5 @@ jobs:
 
       - name: 停止被测系统
         if: always()
-        shell: bash
+        shell: cmd
         run: python start_server.py --stop
