@@ -1,0 +1,40 @@
+# =====================================================================
+# TPSHOP 接口自动化测试 —— docker-compose 编排
+# ---------------------------------------------------------------------
+# 用法（默认：独立测试镜像，跑在宿主机已启动的被测系统上）：
+#   1) 宿主机先起被测系统：python start_server.py
+#   2) docker compose up --build            # 构建并跑全量接口用例
+#   3) 用例结果/报告落到宿主机 ./reports、./logs
+#
+# 被测地址/账号/库口令通过 .env 或环境变量注入（config/settings.py 优先读环境变量）。
+# =====================================================================
+services:
+  api-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tpshop-api-tests:local
+    container_name: tpshop-api-tests
+    # 让容器内能用 host.docker.internal 访问宿主机上跑着的被测系统
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      TPSHOP_ENV: ${TPSHOP_ENV:-local}
+      # 被测系统根地址：默认指向宿主机 8080（php 内置服务器）
+      TPSHOP_BASE_URL: ${TPSHOP_BASE_URL:-http://host.docker.internal:8080}
+      # 测试账号（真实值用 .env 注入）
+      TPSHOP_USERNAME: ${TPSHOP_USERNAME:-}
+      TPSHOP_PASSWORD: ${TPSHOP_PASSWORD:-}
+      # 数据库（部分用例会连库清理数据；宿主机 MySQL 需允许 host.docker.internal 访问）
+      TPSHOP_DB_HOST: ${TPSHOP_DB_HOST:-host.docker.internal}
+      TPSHOP_DB_PORT: ${TPSHOP_DB_PORT:-3306}
+      TPSHOP_DB_USER: ${TPSHOP_DB_USER:-root}
+      TPSHOP_DB_PASSWORD: ${TPSHOP_DB_PASSWORD:-}
+      TPSHOP_DB_NAME: ${TPSHOP_DB_NAME:-tpshop5.0}
+    volumes:
+      # 报告与日志回写到宿主机，便于查看 JUnit / Allure 结果
+      - ./reports:/app/reports
+      - ./logs:/app/logs
+    # 默认跑全量并产出 JUnit；可在命令行覆盖，例如:
+    #   docker compose run --rm api-tests -m smoke
+    command: ["--no-report", "--junitxml=reports/junit.xml"]
