@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TPSHOP 接口自动化 · 常用命令速查</title>
+<style>
+  :root{
+    --ink:#0F172A; --sub:#334155; --muted:#64748B; --line:#E2E8F0;
+    --blue:#2563EB; --green:#047857; --orange:#EA580C; --violet:#7C3AED;
+    --code-bg:#0F172A; --code-fg:#E2E8F0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#F1F5F9;color:var(--ink);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;line-height:1.6}
+  .page{max-width:1080px;margin:0 auto;padding:28px 26px 64px}
+  header{background:#0F172A;color:#fff;border-radius:14px;padding:26px 30px}
+  header h1{margin:0 0 6px;font-size:26px;letter-spacing:.5px}
+  header p{margin:0;color:#CBD5E1;font-size:14px}
+  .lead{background:#fff;border:1px solid var(--line);border-left:5px solid var(--blue);
+    border-radius:10px;padding:14px 18px;margin:18px 0 8px;font-size:14px;color:var(--sub)}
+  section{background:#fff;border:1px solid var(--line);border-radius:12px;margin:18px 0;overflow:hidden}
+  section>h2{margin:0;padding:14px 20px;font-size:17px;background:#F8FAFC;border-bottom:1px solid var(--line)}
+  section>h2 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:9px;vertical-align:middle}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:10px 20px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:13px;background:#FCFDFE}
+  tr:last-child td{border-bottom:none}
+  td code,code.inline{background:#0F172A;color:var(--code-fg);border-radius:6px;
+    padding:2px 8px;font-family:Consolas,"Courier New",monospace;font-size:12.8px;white-space:pre-wrap}
+  .scroll{overflow-x:auto}
+  .tip{color:var(--muted);font-size:13px;padding:12px 20px;background:#FCFDFE}
+  .tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:20px;margin-left:6px;vertical-align:2px}
+  .t-blue{background:#EFF6FF;color:var(--blue)}
+  .t-green{background:#ECFDF5;color:var(--green)}
+  .t-orange{background:#FFF7ED;color:var(--orange)}
+  .t-violet{background:#F5F3FF;color:var(--violet)}
+  footer{color:var(--muted);font-size:12.5px;text-align:center;padding:22px 10px 0}
+  @media print{
+    body{background:#fff}
+    .page{max-width:none;padding:0}
+    section{break-inside:avoid;box-shadow:none}
+    header{border-radius:0}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>TPSHOP 接口自动化 · 常用命令速查</h1>
+    <p>pytest + requests + Allure｜被测：TPSHOP 5.0（ThinkPHP5 / PHP7.4）+ MySQL 8.4</p>
+  </header>
+
+  <div class="lead">
+    在项目根目录（<b>D:\DSH\DSH_project\TPSHOP接口自动化测试项目</b>）打开终端执行。
+    依赖已随项目放在 <code class="inline">_libs/</code>，<code class="inline">run.py</code> 会自动加载；
+    换机时也可 <code class="inline">pip install -r requirements.txt</code>。
+  </div>
+
+  <section>
+    <h2><span class="dot" style="background:var(--blue)"></span>日常三步：起服务 → 跑用例 → 看报告</h2>
+    <div class="scroll">
+    <table>
+      <tr><th style="width:46%">命令</th><th>说明</th></tr>
+      <tr><td><code>python start_server.py</code></td><td>启动被测系统（PHP 内置服务器，后台隐藏窗口，不弹黑框）</td></tr>
+      <tr><td><code>python start_server.py --status</code></td><td>查看被测服务是否在运行</td></tr>
+      <tr><td><code>python start_server.py --stop</code></td><td>停止被测服务</td></tr>
+      <tr><td><code>python run.py</code></td><td>跑全部用例（自动生成 Allure 结果与 HTML 报告）</td></tr>
+      <tr><td><code>python open_report.py</code></td><td>起本地服务打开 Allure 报告（避免双击 file:// 白屏，推荐用这个）</td></tr>
+    </table>
+    </div>
+    <div class="tip">正常结果：<b>71 passed</b>、退出码 0。退出码 0=全通过 / 1=有失败 / 5=没收集到用例。</div>
+  </section>
+
+  <section>
+    <h2><span class="dot" style="background:var(--violet)"></span>只跑一部分 <span class="tag t-violet">-m / -k 原样转给 pytest</span></h2>
+    <div class="scroll">
+    <table>
+      <tr><th style="width:46%">命令</th><th>说明</th></tr>
+      <tr><td><code>python run.py -m smoke</code></td><td>只跑冒烟用例（5 条核心链路，提交前跑）</td></tr>
+      <tr><td><code>python run.py -k cart</code></td><td>只跑用例名里带 cart 的</td></tr>
+      <tr><td><code>python run.py testcases/test_login.py</code></td><td>只跑登录模块</td></tr>
+      <tr><td><code>python run.py -m "not slow"</code></td><td>排除标记为 slow 的用例</td></tr>
+      <tr><td><code>python run.py --no-report</code></td><td>不生成 HTML 报告，只看终端输出</td></tr>
+      <tr><td><code>python -m pytest testcases --collect-only -q</code></td><td>只统计用例数（应为 71 tests collected）</td></tr>
+    </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="dot" style="background:var(--green)"></span>环境与配置 <span class="tag t-green">换环境只改 config.yaml</span></h2>
+    <div class="scroll">
+    <table>
+      <tr><th style="width:46%">命令 / 操作</th><th>说明</th></tr>
+      <tr><td><code>set TPSHOP_ENV=staging</code></td><td>切换 config.yaml 里 environments 下的环境（PowerShell 用 <code>$env:TPSHOP_ENV="staging"</code>）</td></tr>
+      <tr><td><code>config/config.yaml</code></td><td>base_url / entry / 测试账号 / 数据库 / 超时重试 都在这里；业务代码零改动</td></tr>
+      <tr><td><code>pip install -r requirements.txt</code></td><td>安装依赖（或直接用随包 <code>_libs/</code>）</td></tr>
+      <tr><td><code>allure --version</code></td><td>确认 Allure 命令行已装（缺了 run.py 只 WARN、静默跳过报告）</td></tr>
+    </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="dot" style="background:var(--orange)"></span>质量与进阶 <span class="tag t-orange">性能门禁 / 容器 / CI</span></h2>
+    <div class="scroll">
+    <table>
+      <tr><th style="width:46%">命令</th><th>说明</th></tr>
+      <tr><td><code>python perf/perf_gate.py</code></td><td>性能门禁：真实压测一轮并按阈值断言（错误率 / P95 / TPS），通过退出码 0</td></tr>
+      <tr><td><code>bash scripts/run_stack.sh</code></td><td>一键起全栈（MySQL + TPSHOP + 测试）并跑全量，退出码即测试退出码（等价 <code>docker compose up --build --abort-on-container-exit --exit-code-from api-tests</code>）</td></tr>
+      <tr><td><code>docker compose config --quiet</code></td><td>校验编排文件（换机复现或改动 compose 后先自检，退出码 0 即结构正确）</td></tr>
+      <tr><td><code>gh run list --workflow=tests.yml</code></td><td>查看 CI（self-hosted runner）最近运行结果</td></tr>
+    </table>
+    </div>
+    <div class="tip">注意：<code>perf/perf_gate.py</code> 目前是本地断言脚本，尚未接入 CI；CI 绿只代表功能用例通过。</div>
+  </section>
+
+  <section>
+    <h2><span class="dot" style="background:var(--orange)"></span>红了怎么查</h2>
+    <div class="scroll">
+    <table>
+      <tr><th style="width:46%">看什么</th><th>说明</th></tr>
+      <tr><td><code>logs/api_automation.log</code></td><td>请求/响应摘要（<code>→</code> 发出、<code>←</code> 返回），定位出错的那一次请求</td></tr>
+      <tr><td><code>reports/allure-report/index.html</code></td><td>Allure 报告：按 feature/story/title 看失败详情（用 <code>python open_report.py</code> 打开）</td></tr>
+      <tr><td><code>python run.py -k &lt;用例名&gt; -v -rA</code></td><td>单跑一条并打印完整断言与请求上下文</td></tr>
+      <tr><td><code>python start_server.py --status</code></td><td>先确认被测服务还活着（8080 是 php -S 单进程，并发或崩溃会拒连）</td></tr>
+    </table>
+    </div>
+  </section>
+
+  <footer>
+    命令口径来自 README.md、run.py、perf/perf_gate.py、.github/workflows/tests.yml；如与实际不符以源码为准。
+    配套阅读：docs/学习资料/（从零指南）/ docs/接口自动化测试项目说明书.md / docs/视觉资产/README.md。
+  </footer>
+</div>
+</body>
+</html>

@@ -39,7 +39,7 @@ python start_server.py --stop              # 停止被测服务
 ## 项目结构
 
 ```
-FristProject/
+TPSHOP接口自动化测试项目/
 ├── run.py                  # 一键运行入口（健康检查 + pytest + 报告）
 ├── start_server.py         # 启动/停止被测系统（PHP 内置服务器）
 ├── pytest.ini              # pytest 配置（用例目录、标记、allure 输出）
@@ -53,6 +53,7 @@ FristProject/
 │   ├── goods_api.py        # 商品
 │   ├── cart_api.py         # 购物车
 │   ├── address_api.py      # 收货地址
+│   ├── auth_api.py         # 鉴权（Token 获取/刷新、带 token 访问）
 │   └── order_api.py        # 订单
 ├── common/                 # 公共能力
 │   ├── http_client.py      # HTTP 客户端（重试、日志、耗时、JSON 解析）
@@ -74,6 +75,7 @@ FristProject/
 │   ├── test_auth_token.py  # 复杂鉴权 Token 流程（5 条）
 │   └── test_contract.py    # JSON Schema 契约测试（2 条）
 ├── data/login_cases.yaml   # 数据驱动用例数据
+├── schemas/                # JSON Schema 契约（login_success / cart_calc_success 等）
 ├── docs/                   # 详细说明书
 ├── logs/                   # 运行日志
 └── reports/                # allure 结果与 HTML 报告

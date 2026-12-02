@@ -25,3 +25,6 @@ config/config.yaml
 
 # ===== 备份 / 临时 =====
 *.bak-*
+
+# local seed dump (full DB export, contains real user data) - must not be committed
+deploy/init/*.sql

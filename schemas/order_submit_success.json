@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TPSHOP 提交订单成功响应",
+  "description": "对应 POST /Mobile/Cart/cart3（act=submit_order）成功时的返回结构（写路径；控制器返回 ['status'=>1,'msg'=>'提交订单成功','result'=>order_sn]，只约束关键字段，其余允许扩展）",
+  "type": "object",
+  "required": ["status", "msg", "result"],
+  "properties": {
+    "status": { "type": "integer", "const": 1 },
+    "msg": { "type": "string" },
+    "result": { "type": "string", "minLength": 1 }
+  },
+  "additionalProperties": true
+}

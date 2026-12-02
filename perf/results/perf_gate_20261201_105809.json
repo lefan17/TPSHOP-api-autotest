@@ -1,0 +1,68 @@
+{
+  "ts": "2026-12-01T10:58:09",
+  "concurrency": 8,
+  "n_per_endpoint": 200,
+  "thresholds": {
+    "error_rate_max": 0.0,
+    "p95_max_ms": 0.5,
+    "tps_min": 99999.0
+  },
+  "overall": {
+    "total_requests": 600,
+    "total_errors": 0,
+    "error_rate": 0.0
+  },
+  "endpoints": {
+    "ajax_category": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 11.594,
+      "tps": 17.25,
+      "p50": 457.6,
+      "p95": 580.7,
+      "p99": 597.0,
+      "min": 61.2,
+      "max": 610.6
+    },
+    "goodsList": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 12.539,
+      "tps": 15.95,
+      "p50": 492.0,
+      "p95": 565.4,
+      "p99": 616.4,
+      "min": 60.5,
+      "max": 626.6
+    },
+    "goodsInfo": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 16.779,
+      "tps": 11.92,
+      "p50": 649.8,
+      "p95": 809.2,
+      "p99": 929.2,
+      "min": 80.0,
+      "max": 935.6
+    }
+  },
+  "failures": [
+    "ajax_category: P95 580.7ms > 0.5ms; TPS 17.25 < 99999.0",
+    "goodsList: P95 565.4ms > 0.5ms; TPS 15.95 < 99999.0",
+    "goodsInfo: P95 809.2ms > 0.5ms; TPS 11.92 < 99999.0"
+  ],
+  "verdict": "FAIL"
+}

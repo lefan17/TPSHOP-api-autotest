@@ -16,6 +16,7 @@ import allure
 import pytest
 
 from api.login_api import LoginApi
+from common import db_client
 from common.assert_util import check_biz, check_elapsed, check_status
 from config.settings import cfg
 
@@ -88,7 +89,8 @@ class TestLogin:
     def test_login_by_email(self, anon_client):
         """TPSHOP 的登录逻辑允许手机号或邮箱，这里验证邮箱通道。"""
         api = LoginApi(anon_client)
-        resp = api.do_login("autotest@example.com", cfg.account["password"])
+        email = db_client.get_user_by_id(int(cfg.account["user_id"]))["email"]
+        resp = api.do_login(email, cfg.account["password"])
 
         check_status(resp, 200)
         check_biz(resp, 1, "登陆成功")

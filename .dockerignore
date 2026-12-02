@@ -32,5 +32,13 @@ venv/
 # 备份文件与临时产物
 *.bak-*
 *.tmp
-perf/
+# 性能：保留 perf/results 下的基线 JSON（相对性能判据需要），只排除日志与本次门禁产物
+perf/*.log
+perf/results/perf_gate_*.json
 docs/视觉资产/
+
+# 部署编排与数据库种子（仅 compose 起全栈时用，测试镜像本身不需要；
+# 种子 SQL 约 7.7MB，避免打进测试镜像）
+deploy/
+scripts/
+.github/

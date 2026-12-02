@@ -8,14 +8,58 @@
     - 用错 HTTP 方法时接口能不能兜住
     - 关键接口的响应时间是否在可接受范围
 
-这类用例数量不多，但能挡住很多"上线后才发现"的低级问题。
+性能判据（P5）：不再用"绝对毫秒阈值"（3 秒 / 2 秒这种会随机器和基线漂移），
+改成"相对最近一次性能基线 P95"的对比——本次响应时间不得超过 基线P95 × factor，
+这样阈值随基线自动调整，既能拦住明显劣化，又不会因换台机器就假红。
+基线来自 perf/results/baseline_*.json（取最新一份、取最高并发档的 P95 均值）。
 """
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
 import allure
 import pytest
 
 from api.goods_api import GoodsApi
 from api.login_api import LoginApi
-from common.assert_util import check_biz, check_elapsed, check_status
+from common.assert_util import check_biz, check_status
+from data.testdata import SPEC_GOODS_ID
+
+_BASELINE_DIR = Path(__file__).resolve().parent.parent / "perf" / "results"
+# 相对基线的容忍系数：默认允许本次响应时间是基线 P95 的 2 倍以内
+DEFAULT_RELATIVE_FACTOR = 2.0
+
+
+def _latest_baseline() -> dict:
+    files = sorted(_BASELINE_DIR.glob("baseline_*.json"))
+    if not files:
+        raise AssertionError(f"未找到性能基线文件（{_BASELINE_DIR}/baseline_*.json），请先跑 perf/load_baseline.py")
+    return json.loads(files[-1].read_text(encoding="utf-8"))
+
+
+def _baseline_p95(endpoint: str) -> float:
+    """取基线里该接口最高并发档的 P95 均值作为相对参照。"""
+    base = _latest_baseline()
+    ep = base["endpoints"][endpoint]
+    conc = max(ep["levels"].keys(), key=lambda c: int(c))
+    rounds = ep["levels"][conc]["rounds"]
+    return sum(r["p95"] for r in rounds) / len(rounds)
+
+
+def relative_limit_ms(endpoint: str, factor: float = DEFAULT_RELATIVE_FACTOR) -> float:
+    """相对基线 P95 的允许上限（毫秒）。"""
+    return _baseline_p95(endpoint) * factor
+
+
+def assert_elapsed_vs_baseline(resp, endpoint: str, factor: float = DEFAULT_RELATIVE_FACTOR) -> None:
+    """相对基线判据：本次响应时间不得超过 基线P95 × factor。"""
+    limit = relative_limit_ms(endpoint, factor)
+    if resp.elapsed_ms > limit:
+        raise AssertionError(
+            f"响应过慢（相对基线回归）：{resp.elapsed_ms:.0f}ms > 基线P95×{factor}={limit:.0f}ms\n"
+            f"实际响应：{resp.brief()}"
+        )
 
 
 @allure.feature("通用健壮性")
@@ -56,18 +100,18 @@ class TestCommon:
 @allure.feature("通用健壮性")
 @allure.story("响应性能")
 class TestPerformance:
-    @allure.title("商品详情接口响应时间在 3 秒以内")
+    @allure.title("商品详情接口响应时间不超过基线的相对上限（基线P95×2）")
     def test_goods_info_elapsed(self, anon_client):
         api = GoodsApi(anon_client)
-        resp = api.goods_info(13)
+        resp = api.goods_info(SPEC_GOODS_ID)
 
         check_status(resp, 200)
-        check_elapsed(resp, 3000)
+        assert_elapsed_vs_baseline(resp, "goodsInfo")
 
-    @allure.title("商品分类接口响应时间在 2 秒以内")
+    @allure.title("商品分类接口响应时间不超过基线的相对上限（基线P95×2）")
     def test_category_elapsed(self, anon_client):
         api = GoodsApi(anon_client)
         resp = api.ajax_category()
 
         check_status(resp, 200)
-        check_elapsed(resp, 2000)
+        assert_elapsed_vs_baseline(resp, "ajax_category")

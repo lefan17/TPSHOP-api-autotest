@@ -29,10 +29,11 @@ TPSHOP 接口自动化测试项目 · 运行说明
     run.py                  一键入口：健康检查 → 跑用例 → 生成报告
     start_server.py         启动/停止被测系统（PHP 内置服务器，端口 8080）
     config/                 配置（被测地址、测试账号、数据库连接）
-    api/                    接口层：一个模块一个类
+    api/                    接口层：一个模块一个类（含 auth_api 鉴权）
     common/                 HTTP 客户端、断言、数据库、测试数据、日志
-    testcases/              用例：登录/商品/购物车/地址/订单
+    testcases/              用例：登录/商品/购物车/地址/订单（含 test_auth_token 鉴权、test_contract 契约）
     data/                   数据驱动用的 YAML
+    schemas/                JSON Schema 契约（login_success / cart_calc_success 等）
     docs/                   详细说明书
     docs/接口自动化测试项目说明书.md   ← 初学者从这里开始看（14 章）
     reports/                 allure HTML 报告（每次 run.py 会重新生成）

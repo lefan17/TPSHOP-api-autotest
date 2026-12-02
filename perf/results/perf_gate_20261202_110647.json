@@ -1,0 +1,82 @@
+{
+  "ts": "2026-12-02T11:06:47",
+  "concurrency": 8,
+  "n_per_endpoint": 200,
+  "baseline_file": "D:\\DSH\\DSH_project\\TPSHOP接口自动化测试项目\\perf\\results\\baseline_20261127_174414.json",
+  "thresholds": {
+    "error_rate_max": 0.0,
+    "regress_p95_pct": 0.5,
+    "regress_tps_pct": 0.5
+  },
+  "reference": {
+    "ajax_category": {
+      "p95": 1017.6,
+      "tps": 10.78,
+      "conc": 10
+    },
+    "goodsList": {
+      "p95": 1166.0666666666666,
+      "tps": 9.28,
+      "conc": 10
+    },
+    "goodsInfo": {
+      "p95": 1571.9333333333334,
+      "tps": 6.83,
+      "conc": 10
+    }
+  },
+  "overall": {
+    "total_requests": 600,
+    "total_errors": 0,
+    "error_rate": 0.0
+  },
+  "endpoints": {
+    "ajax_category": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 11.828,
+      "tps": 16.91,
+      "p50": 467.8,
+      "p95": 562.5,
+      "p99": 593.6,
+      "min": 61.3,
+      "max": 597.6
+    },
+    "goodsList": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 13.168,
+      "tps": 15.19,
+      "p50": 510.3,
+      "p95": 609.4,
+      "p99": 719.4,
+      "min": 65.6,
+      "max": 729.7
+    },
+    "goodsInfo": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 18.285,
+      "tps": 10.94,
+      "p50": 719.1,
+      "p95": 842.8,
+      "p99": 868.9,
+      "min": 93.4,
+      "max": 872.5
+    }
+  },
+  "failures": [],
+  "verdict": "PASS"
+}

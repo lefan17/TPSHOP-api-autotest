@@ -8,19 +8,20 @@
     3) POST /Mobile/User/addressSave  新增收货地址
     4) POST /Mobile/Cart/cart3        提交订单（必须带 act=submit_order）
     5) GET  /Mobile/Order/cancel_order 取消订单（控制器读 GET id，不是 POST）
-    6) 直连 MySQL 断言 tp_order / tp_order_goods / 库存
+    6) 直连 MySQL 断言 订单主表 / 订单明细表 / 库存
 
 设计要点（也是初学者最该学的三点）：
 - 数据隔离：每条用例自己复制一个专属用户（手机号随机），全程只用这个用户，
   结束后连同订单、购物车、地址、用户一起删掉。这样并行/连跑都不会互相污染。
 - 断言双保险：既看接口返回（HTTP 200 + 业务 status=1），又查数据库确认真落库。
-- 库存自适应：库存扣减规则由 tp_config 的 reduce 决定（reduce=1 下单扣、取消回补；
+- 库存自适应：库存扣减规则由系统配置的 reduce 决定（reduce=1 下单扣、取消回补；
   reduce=2 支付时才扣、下单/取消都不动）。用例先读配置再决定断言，避免写死。
 """
 from __future__ import annotations
 
-import time
+import json
 from decimal import Decimal
+from pathlib import Path
 
 import allure
 import pytest
@@ -30,76 +31,59 @@ from api.cart_api import CartApi
 from api.login_api import LoginApi
 from api.order_api import OrderApi
 from common import data_factory, db_client
-from common.assert_util import check_biz, check_status
+from common.assert_util import check_biz, check_status, check_schema
 from common.http_client import HttpClient
 from common.logger import get_logger
 from config.settings import cfg
+from data import testdata
 
 log = get_logger("test_order_flow")
 
-GOODS_ID = 13          # 测试商品：华为畅享8 Plus
-ITEM_ID = 1            # 规格 item_id（spec_key=9_11_15）
-SPEC_KEY = "9_11_15"
-GOODS_PRICE = Decimal("1699.00")
+# 测试商品/规格/价格统一从 data.testdata 运行时取，用例不写死数字（P1）
+_SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schemas"
+
+
+def _load_schema(name: str) -> dict:
+    return json.loads((_SCHEMA_DIR / name).read_text(encoding="utf-8"))
 
 
 # ----------------------------------------------------------------------
 # 测试数据准备：复制一个专属用户
 # ----------------------------------------------------------------------
 def _create_isolated_user() -> tuple[int, str]:
-    """复制配置账号（4575）整行，改成新的手机号/邮箱，得到专属测试用户。
+    """复制配置账号整行，生成一个专属测试用户。
 
-    为什么要整行复制：tp_users 有一堆 NOT NULL 列（last_ip/qq/push_id 等），
-    只插三两个字段会直接报错；复制现成账号最稳，密码沿用原账号的密码（仍是配置里的测试密码）。
+    具体复制逻辑（用户表一堆 NOT NULL 列、手机号防撞库）已收敛到
+    db_client.clone_user，用例这里只负责生成随机手机号/邮箱并重试。
     """
     src_id = int(cfg.account["user_id"])
-    src = db_client.query_one("SELECT * FROM tp_users WHERE user_id=%s", [src_id])
-    if not src:
-        raise AssertionError(f"复制来源用户 user_id={src_id} 不存在")
-
     last_err = None
     for _ in range(5):  # 手机号撞库时重试
         mobile = data_factory.random_mobile()
-        if db_client.query_one("SELECT 1 FROM tp_users WHERE mobile=%s", [mobile]):
+        if db_client.mobile_exists(mobile):
             continue
-        row = dict(src)
-        row.pop("user_id", None)
-        row["mobile"] = mobile
-        row["email"] = f"autotest_flow_{data_factory.unique_suffix()}@example.com"
-        row["nickname"] = "autotest_order_flow"
-        row["reg_time"] = int(time.time())
-        row["last_login"] = 0
-        row["token"] = ""
-        cols = list(row.keys())
-        sql = (
-            "INSERT INTO tp_users (" + ",".join("`" + c + "`" for c in cols) + ") VALUES ("
-            + ",".join(["%s"] * len(cols)) + ")"
-        )
+        email = f"autotest_flow_{data_factory.unique_suffix()}@example.com"
         try:
-            db_client.execute(sql, [row[c] for c in cols])
+            uid = db_client.clone_user(src_id, mobile, email, "autotest_order_flow")
         except Exception as exc:  # 唯一键冲突等，换手机号重试
             last_err = exc
             continue
-        uid = db_client.scalar("SELECT user_id FROM tp_users WHERE mobile=%s", [mobile])
         if uid:
-            return int(uid), mobile
+            return uid, mobile
     raise AssertionError(f"创建隔离测试用户失败：{last_err}")
 
 
 def _cleanup(uid: int, order_sns: list[str]) -> None:
-    """删除本用例造出来的所有数据，保证连跑不脏。"""
+    """删除本用例造出来的所有数据，保证连跑不脏（SQL 收敛到 db_client）。"""
     for sn in order_sns:
         try:
-            oid = db_client.scalar("SELECT order_id FROM tp_order WHERE order_sn=%s", [sn])
+            oid = db_client.get_order_id_by_sn(sn)
             if oid:
-                db_client.execute("DELETE FROM tp_order_goods WHERE order_id=%s", [oid])
-                db_client.execute("DELETE FROM tp_order WHERE order_id=%s", [oid])
+                db_client.delete_order(oid)
         except Exception as exc:  # 清理失败只记录，不掩盖用例本身结果
             log.warning("清理订单 %s 失败：%s", sn, exc)
     try:
-        db_client.execute("DELETE FROM tp_cart WHERE user_id=%s", [uid])
-        db_client.execute("DELETE FROM tp_user_address WHERE user_id=%s", [uid])
-        db_client.execute("DELETE FROM tp_users WHERE user_id=%s", [uid])
+        db_client.delete_user_all(uid)
     except Exception as exc:
         log.warning("清理用户 %s 失败：%s", uid, exc)
 
@@ -119,12 +103,9 @@ def isolated_user() -> dict:
 
 def _stock(goods_id: int, item_id: int) -> tuple[int, int]:
     goods = db_client.get_goods(goods_id)
-    spec = db_client.query_one(
-        "SELECT store_count FROM tp_spec_goods_price WHERE goods_id=%s AND item_id=%s",
-        [goods_id, item_id],
-    )
-    assert goods and spec, "商品或规格不存在"
-    return int(goods["store_count"]), int(spec["store_count"])
+    item_store = db_client.get_spec_store_count(goods_id, item_id)
+    assert goods and item_store is not None, "商品或规格不存在"
+    return int(goods["store_count"]), int(item_store)
 
 
 @allure.feature("订单模块")
@@ -140,18 +121,25 @@ class TestOrderFlow:
         order_api = OrderApi(client)
         address_api = AddressApi(client)
 
-        base_goods, base_item = _stock(GOODS_ID, ITEM_ID)
-        reduce = int(db_client.scalar("SELECT value FROM tp_config WHERE name='reduce'") or 0)
+        # P1：商品/规格/价格运行时从 DB 取，不在用例里写死
+        spec = testdata.spec_goods()
+        goods_id = spec["goods_id"]
+        item_id = spec["item_id"]
+        spec_key = spec["spec_key"]
+        goods_price = spec["price"]
+
+        base_goods, base_item = _stock(goods_id, item_id)
+        reduce = int(db_client.get_config_value("reduce") or 0)
         log.info("初始库存 goods=%s item=%s reduce=%s", base_goods, base_item, reduce)
 
         # 1) 加入购物车
         with allure.step("加入购物车"):
-            resp = cart_api.add(GOODS_ID, goods_num=1, item_id=ITEM_ID)
+            resp = cart_api.add(goods_id, goods_num=1, item_id=item_id)
             check_status(resp, 200)
             check_biz(resp, 1)
             items = db_client.get_cart_items(uid)
             assert len(items) == 1, f"购物车应有 1 条，实际 {len(items)}"
-            assert int(items[0]["goods_id"]) == GOODS_ID
+            assert int(items[0]["goods_id"]) == goods_id
             assert int(items[0]["goods_num"]) == 1
 
         # 2) 新增收货地址
@@ -172,15 +160,17 @@ class TestOrderFlow:
             order_sn = str(body["result"])
             assert order_sn, f"未返回订单号：{resp.brief()}"
             isolated_user["orders"].append(order_sn)  # 先登记，失败也能清理
+            # P6 契约：订单写路径响应结构符合 order_submit_success.json
+            check_schema(resp, _load_schema("order_submit_success.json"))
 
         with allure.step("数据库断言：订单主表 + 明细"):
-            order = db_client.query_one("SELECT * FROM tp_order WHERE order_sn=%s", [order_sn])
+            order = db_client.get_order_by_sn(order_sn)
             assert order, f"订单 {order_sn} 未落库"
             order_id = int(order["order_id"])
             assert int(order["user_id"]) == uid
             assert int(order["order_status"]) == 0
             assert int(order["pay_status"]) == 0
-            assert Decimal(str(order["goods_price"])) == GOODS_PRICE
+            assert Decimal(str(order["goods_price"])) == goods_price
             assert Decimal(str(order["order_amount"])) == (
                 Decimal(str(order["goods_price"])) + Decimal(str(order["shipping_price"]))
             ), f"订单总额应等于商品价+运费，实际 {order['order_amount']}"
@@ -191,17 +181,17 @@ class TestOrderFlow:
             assert order["address"] == payload["address"]
             assert order["user_note"] == user_note
 
-            goods_rows = db_client.query("SELECT * FROM tp_order_goods WHERE order_id=%s", [order_id])
+            goods_rows = db_client.get_order_goods(order_id)
             assert len(goods_rows) == 1, f"订单明细应有 1 条，实际 {len(goods_rows)}"
             og = goods_rows[0]
-            assert int(og["goods_id"]) == GOODS_ID
-            assert int(og["item_id"]) == ITEM_ID
+            assert int(og["goods_id"]) == goods_id
+            assert int(og["item_id"]) == item_id
             assert int(og["goods_num"]) == 1
-            assert og["spec_key"] == SPEC_KEY
-            assert Decimal(str(og["goods_price"])) == GOODS_PRICE
+            assert og["spec_key"] == spec_key
+            assert Decimal(str(og["goods_price"])) == goods_price
 
         with allure.step("库存断言：下单后（按 reduce 规则自适应）"):
-            goods_after, item_after = _stock(GOODS_ID, ITEM_ID)
+            goods_after, item_after = _stock(goods_id, item_id)
             if reduce == 1:
                 assert goods_after == base_goods - 1, f"reduce=1 下单应扣减，期望 {base_goods-1}，实际 {goods_after}"
                 assert item_after == base_item - 1
@@ -214,11 +204,11 @@ class TestOrderFlow:
             resp = order_api.cancel(order_id)
             check_status(resp, 200)
             check_biz(resp, 1, "操作成功")
-            row = db_client.query_one("SELECT order_status FROM tp_order WHERE order_id=%s", [order_id])
-            assert int(row["order_status"]) == 3, f"取消后订单状态应为 3，实际 {row['order_status']}"
+            row_status = db_client.get_order_status(order_id)
+            assert row_status == 3, f"取消后订单状态应为 3，实际 {row_status}"
 
         with allure.step("库存断言：取消后回到下单前基线"):
-            goods_final, item_final = _stock(GOODS_ID, ITEM_ID)
+            goods_final, item_final = _stock(goods_id, item_id)
             assert goods_final == base_goods, f"取消后库存应回到 {base_goods}，实际 {goods_final}"
             assert item_final == base_item, f"取消后规格库存应回到 {base_item}，实际 {item_final}"
 

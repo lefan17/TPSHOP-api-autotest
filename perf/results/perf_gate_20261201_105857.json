@@ -1,0 +1,64 @@
+{
+  "ts": "2026-12-01T10:58:57",
+  "concurrency": 8,
+  "n_per_endpoint": 200,
+  "thresholds": {
+    "error_rate_max": 0.0,
+    "p95_max_ms": 2500.0,
+    "tps_min": 3.0
+  },
+  "overall": {
+    "total_requests": 600,
+    "total_errors": 0,
+    "error_rate": 0.0
+  },
+  "endpoints": {
+    "ajax_category": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 11.975,
+      "tps": 16.7,
+      "p50": 468.8,
+      "p95": 627.4,
+      "p99": 643.8,
+      "min": 46.4,
+      "max": 650.2
+    },
+    "goodsList": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 12.611,
+      "tps": 15.86,
+      "p50": 493.5,
+      "p95": 596.8,
+      "p99": 670.1,
+      "min": 69.3,
+      "max": 684.0
+    },
+    "goodsInfo": {
+      "n": 200,
+      "ok": 200,
+      "err": 0,
+      "codes": {
+        "200": 200
+      },
+      "wall_s": 17.339,
+      "tps": 11.53,
+      "p50": 679.7,
+      "p95": 889.0,
+      "p99": 981.6,
+      "min": 77.5,
+      "max": 987.4
+    }
+  },
+  "failures": [],
+  "verdict": "PASS"
+}

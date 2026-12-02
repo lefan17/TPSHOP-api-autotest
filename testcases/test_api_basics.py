@@ -7,8 +7,8 @@
 1. 14.7 断言四层中的「数据层契约」——用 JSON Schema 校验响应结构，
    而不是逐个字段写 assert。字段改名、类型变化、必填缺失都会立刻失败。
 2. 14.7 的例子明确写了 `assert "password" not in body["data"]`——
-   敏感字段不能出现在响应里。TPSHOP 实测**会返回 password 哈希**，
-   所以这条按已知缺陷处理（xfail），修好后会自动 XPASS 提醒去掉标记。
+   敏感字段不能出现在响应里。此前 TPSHOP 会返回 password 哈希（BUG-003），
+   已在服务端修复并剔除，本用例转为真实通过。
 """
 import json
 from pathlib import Path
@@ -44,15 +44,10 @@ class TestApiBasics:
     @allure.title("登录响应不应返回 password 等敏感字段")
     @pytest.mark.login
     @pytest.mark.negative
-    @pytest.mark.xfail(
-        reason="已知缺陷：登录成功响应把 password 哈希返回给了客户端",
-        strict=False,
-    )
     def test_login_response_should_not_leak_password(self, anon_client):
-        """安全底线：密码（哪怕是哈希）不应出现在响应体里。
+        """安全底线：密码（哪怕是哈希）不应出现在响应体里（BUG-003 已修复）。
 
-        实测 `result.password` 有值，属于敏感信息泄露；
-        修好后这条会变成 XPASS，届时删掉 xfail 标记即可。
+        原缺陷：登录成功响应 `result.password` 有值，属敏感信息泄露；修复后响应已剔除，本用例由 xfail 转为真实通过。
         """
         resp = LoginApi(anon_client).login()
         check_status(resp, 200)
