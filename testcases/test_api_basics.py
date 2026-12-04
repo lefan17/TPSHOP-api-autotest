@@ -45,13 +45,18 @@ class TestApiBasics:
     @pytest.mark.login
     @pytest.mark.negative
     def test_login_response_should_not_leak_password(self, anon_client):
-        """安全底线：密码（哪怕是哈希）不应出现在响应体里（BUG-003 已修复）。
+        """安全底线：密码（哪怕是哈希）与加盐盐值不应出现在响应体里（BUG-003 已修复）。
 
-        原缺陷：登录成功响应 `result.password` 有值，属敏感信息泄露；修复后响应已剔除，本用例由 xfail 转为真实通过。
+        原缺陷：登录成功响应 `result.password` 有值，属敏感信息泄露；修复后
+        `User.php:248` 一次剔除 password / paypwd / salt 三个字段，本用例由
+        xfail 转为真实通过。
+
+        判据用 `key in result` 而不是 `result.get(key)`：后者遇到空串 / 0 会漏检，
+        字段只要「存在但不合格」就该算泄露。
         """
         resp = LoginApi(anon_client).login()
         check_status(resp, 200)
 
         result = resp.body.get("result", {})
-        leaked = [key for key in ("password", "paypwd") if result.get(key)]
+        leaked = [key for key in ("password", "paypwd", "salt") if key in result]
         assert not leaked, f"响应体泄露了敏感字段：{leaked}，请后端裁剪返回字段"
