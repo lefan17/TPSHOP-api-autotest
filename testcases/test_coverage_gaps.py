@@ -42,10 +42,10 @@ def _seed_order(uid: int, order_sn: str) -> int:
     db_client.execute("DELETE FROM tp_order WHERE order_sn=%s", [order_sn])
     db_client.execute(
         "INSERT INTO tp_order "
-        "(order_sn,user_id,order_status,pay_status,shipping_status,prom_type,"
+        "(order_sn,user_id,order_status,pay_status,shipping_status,prom_type,add_time,"
         "consignee,address,mobile,zipcode,email,shipping_code,shipping_name,pay_code,pay_name) "
-        "VALUES (%s,%s,0,0,0,0,%s,%s,%s,%s,%s,'','','','')",
-        [order_sn, uid, "补齐测试", "补齐测试地址", "13800000000", "100010", "gap@example.com"],
+        "VALUES (%s,%s,0,0,0,0,%s,%s,%s,%s,%s,%s,'','','','')",
+        [order_sn, uid, int(now_ms() / 1000), "补齐测试", "补齐测试地址", "13800000000", "100010", "gap@example.com"],
     )
     row = db_client.query_one("SELECT order_id FROM tp_order WHERE order_sn=%s", [order_sn])
     return int(row["order_id"])

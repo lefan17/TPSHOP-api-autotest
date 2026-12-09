@@ -18,6 +18,8 @@
 """
 from __future__ import annotations
 
+import os
+
 import allure
 import pytest
 
@@ -26,6 +28,7 @@ from api.cart_api import CartApi
 from api.order_api import OrderApi
 from common import db_client
 from common.data_factory import now_ms, unique_suffix
+from config.settings import cfg
 
 # 固定商品 13 带规格 item_id=1（购物车接口要求）
 SPEC_GOODS_ID = 13
@@ -33,8 +36,19 @@ SPEC_ITEM_ID = 1
 
 
 def _foreign_uid() -> int:
-    """构造一个绝不属于真实用户的外部 user_id，用于承载"别人的资源"。"""
-    return int(db_client.scalar("SELECT MAX(user_id) FROM tp_users")) + 1000000
+    """构造一个绝不属于真实用户的外部 user_id，用于承载"别人的资源"。
+
+    并行执行（pytest-xdist）时按 worker 序号错开，避免两个 worker 算出同一个 uid、
+    各自在 finally 里把对方刚种下的行删掉（会表现为并行专属假失败）。
+    """
+    worker = os.getenv("PYTEST_XDIST_WORKER", "")
+    index = 0
+    if worker.startswith("gw"):
+        try:
+            index = int(worker[2:])
+        except ValueError:
+            index = 0
+    return int(db_client.scalar("SELECT MAX(user_id) FROM tp_users")) + 1000000 + index * 1000
 
 
 def _unique_text(prefix: str) -> str:
@@ -72,10 +86,10 @@ def _seed_foreign_order(uid: int, order_sn: str) -> int:
     db_client.execute("DELETE FROM tp_order WHERE order_sn=%s", [order_sn])
     db_client.execute(
         "INSERT INTO tp_order "
-        "(order_sn,user_id,order_status,pay_status,shipping_status,prom_type,"
+        "(order_sn,user_id,order_status,pay_status,shipping_status,prom_type,add_time,"
         "consignee,address,mobile,zipcode,email,shipping_code,shipping_name,pay_code,pay_name) "
-        "VALUES (%s,%s,0,0,0,0,%s,%s,%s,%s,%s,'','','','')",
-        [order_sn, uid, "越权测试", "越权测试地址", "13800000000", "100010", "idor_order@example.com"],
+        "VALUES (%s,%s,0,0,0,0,%s,%s,%s,%s,%s,%s,'','','','')",
+        [order_sn, uid, int(now_ms() / 1000), "越权测试", "越权测试地址", "13800000000", "100010", "idor_order@example.com"],
     )
     row = db_client.query_one("SELECT order_id FROM tp_order WHERE order_sn=%s", [order_sn])
     return int(row["order_id"])
@@ -100,7 +114,7 @@ class TestHorizontalPrivilege:
             )
             assert resp.status_code != 500, f"接口不应 500：{resp.brief()}"
         finally:
-            db_client.execute("DELETE FROM tp_user_address WHERE user_id=%s", [uid])
+            db_client.execute("DELETE FROM tp_user_address WHERE address_id=%s", [address_id])
 
     @allure.title("用户A不能删除用户B的购物车记录（越权应被拒）")
     @pytest.mark.cart
@@ -115,7 +129,36 @@ class TestHorizontalPrivilege:
                 f"越权删除成功：用户A 删除了用户B 的购物车记录 {cart_id}（IDOR 漏洞）。响应：{resp.brief()}"
             )
         finally:
-            db_client.execute("DELETE FROM tp_cart WHERE user_id=%s", [uid])
+            db_client.execute("DELETE FROM tp_cart WHERE id=%s", [cart_id])
+
+    @allure.title("游客不能修改他人购物车数量（越权应被拒）")
+    @pytest.mark.cart
+    @pytest.mark.negative
+    @pytest.mark.xfail(
+        strict=True,
+        reason="被测系统缺陷：Cart::changeNum() 未调用 setUserId()，"
+        "任何人只要拿到 cart_id 就能改别人的购物车数量",
+    )
+    def test_idor_change_foreign_cart_forbidden(self, cart_api, anon_client):
+        """未登录游客凭 cart_id 改他人购物车数量。
+
+        与上面三条的区别：那三条是"登录用户 A 动登录用户 B"，
+        这条是"完全没有登录态的人动登录用户"——攻击面更大，因为 cart_id 是自增整数。
+        """
+        uid = int(cfg.account["user_id"])
+        cart_api.add(SPEC_GOODS_ID, goods_num=2, item_id=SPEC_ITEM_ID)
+        items = db_client.get_cart_items(uid)
+        assert items, "前置失败：购物车没有商品"
+        cart_id = items[0]["id"]
+        resp = CartApi(anon_client).change_num(cart_id, 7)
+        row = db_client.query_one("SELECT goods_num FROM tp_cart WHERE id=%s", [cart_id])
+        assert int(row["goods_num"]) == 2, (
+            f"越权修改成功：游客把购物车 {cart_id} 的数量从 2 改成了 {row['goods_num']}"
+            f"（IDOR 漏洞）。响应：{resp.brief()}"
+        )
+        assert resp.body.get("status") != 1, (
+            f"游客改他人购物车应返回业务失败，实际 {resp.body}"
+        )
 
     @allure.title("用户A不能取消用户B的订单（越权应被拒）")
     @pytest.mark.order

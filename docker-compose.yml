@@ -16,7 +16,8 @@ services:
     image: ${TPSHOP_MYSQL_IMAGE:-mysql:8.4}
     container_name: tpshop-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${TPSHOP_DB_PASSWORD:-123456}
+      # 必填：启动前 export TPSHOP_DB_PASSWORD=... 或写进 .env，不提供弱口令默认值
+      MYSQL_ROOT_PASSWORD: ${TPSHOP_DB_PASSWORD:?请先设置 TPSHOP_DB_PASSWORD}
       MYSQL_DATABASE: "tpshop5.0"
     command:
       - --character-set-server=utf8mb4
@@ -46,7 +47,7 @@ services:
     environment:
       DB_HOST: mysql
       DB_USER: root
-      DB_PASS: ${TPSHOP_DB_PASSWORD:-123456}
+      DB_PASS: ${TPSHOP_DB_PASSWORD:?请先设置 TPSHOP_DB_PASSWORD}
       DB_NAME: "tpshop5.0"
     healthcheck:
       # 能取回静态文件即视为 web 就绪（favicon.ico 由 router.php 直接返回，不依赖 DB）
@@ -75,7 +76,7 @@ services:
       TPSHOP_DB_HOST: mysql
       TPSHOP_DB_PORT: "3306"
       TPSHOP_DB_USER: root
-      TPSHOP_DB_PASSWORD: ${TPSHOP_DB_PASSWORD:-123456}
+      TPSHOP_DB_PASSWORD: ${TPSHOP_DB_PASSWORD:?请先设置 TPSHOP_DB_PASSWORD}
       TPSHOP_DB_NAME: "tpshop5.0"
     volumes:
       - ./reports:/app/reports

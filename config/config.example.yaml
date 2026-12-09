@@ -19,24 +19,25 @@ environments:
 
 # 测试账号：专门为本项目创建的自动化账号
 account:
-  username: "13800000000"
-  password: "your-account-password"
+  username: "your-account-phone"
+  password: "your-password"
   user_id: 1
 
 # 并行执行的账号池（pytest-xdist）：每个 worker 独占一个账号
-# 账号需真实存在：密码均为 123456，哈希算法 md5('TPSHOP' + 明文)。
+# 账号需在本机库里真实存在：密码哈希算法为 md5('TPSHOP' + 明文)，明文请自行设定后填到这里。
+# 池账号需预先 insert 进 tp_users（user_id 与下方一致），否则并行用例会登录失败。
 account_pool:
-  - { username: "13800000001", password: "your-account-password", user_id: 1 }
-  - { username: "13800000002", password: "your-account-password", user_id: 2 }
-  - { username: "13800000003", password: "your-account-password", user_id: 3 }
-  - { username: "13800000004", password: "your-account-password", user_id: 4 }
+  - { username: "your-pool-phone-1", password: "your-password", user_id: 1 }
+  - { username: "your-pool-phone-2", password: "your-password", user_id: 2 }
+  - { username: "your-pool-phone-3", password: "your-password", user_id: 3 }
+  - { username: "your-pool-phone-4", password: "your-password", user_id: 4 }
 
 # 数据库：用于数据校验和测试数据准备
 database:
   host: "127.0.0.1"
   port: 3306
   user: "root"
-  password: "your-db-password"
+  password: "your-password"
   name: "tpshop5.0"
   charset: "utf8mb4"
 

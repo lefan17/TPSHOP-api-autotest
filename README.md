@@ -66,7 +66,7 @@ tpshop-api-test/
 │   ├── db_client.py        # 数据库工具（查询校验）
 │   ├── data_factory.py     # 测试数据工厂（随机手机号、地址）
 │   └── logger.py           # 日志
-├── testcases/              # 用例层（13 个文件、91 条用例）
+├── testcases/              # 用例层（13 个文件、92 条用例）
 │   ├── conftest.py         # 全局夹具（登录态、账号池、数据清理、健康检查）
 │   ├── test_login.py       # 登录
 │   ├── test_login_data_driven.py  # 数据驱动登录（YAML）
@@ -112,7 +112,7 @@ tpshop-api-test/
 - **collect（push / PR 自动跑）**：安装依赖并执行 `pytest --collect-only`，验证依赖、import 与 pytest 配置完好（不依赖被测服务，稳定必绿）。
 - **smoke（手动触发）**：在 Actions 页面手动运行，且仓库配置了 `TPSHOP_BASE_URL` / `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` 三个 Secrets 时，才对目标环境执行 `python run.py -m smoke`。
 
-启用徽章：把顶部 badge 的 `OWNER/REPO` 替换成你的 GitHub 仓库路径即可。
+徽章已指向 `lefan17/TPSHOP-api-autotest`；fork 或改名后同步替换 badge 里的 `OWNER/REPO`。
 
 本地等价命令：
 

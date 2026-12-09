@@ -25,18 +25,25 @@ desktop.ini
 config/config.yaml
 .env
 
+# ===== 数据库种子 dump（含真实用户数据，绝不入库）=====
+deploy/init/*.sql
+*.sql
+
 # ===== 备份 / 临时 =====
-*.bak-*
+*.bak*
 *.log
 pytest-cache-files-*/
 .pytest_tmp/
 .remote_backup_*/
-_diag_*
+_diag*
+_rebuild*
+_verify*
+_fix_doc*
 
 # ===== 工具/会话产物（不属于项目源码）=====
 .agent-teams/
 .codeartsdoer/
-_probe_*
+_probe*
 .pytest-tmp/
 .tmp-pytest-base/
 .tmp_pytest/

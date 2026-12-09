@@ -167,7 +167,7 @@ class TestCart:
         resp = cart_api.change_num(cart_id, 3)
 
         check_status(resp, 200)
-        assert resp.body.get("status", 1) == 1, f"修改数量失败：{resp.brief()}"
+        assert resp.body.get("status") == 1, f"修改数量失败：{resp.brief()}"
 
         rows = db_client.query("SELECT goods_num FROM tp_cart WHERE id = %s", [cart_id])
         assert int(rows[0]["goods_num"]) == 3, "数据库里的数量没有更新为 3"

@@ -8,10 +8,11 @@ name: tpshop-api-tests
 #     本机 self-hosted runner 的 PATH 里 "bash" 会解析到失效的 WSL 存根(C:\Windows\system32\bash.exe)，
 #     用 shell: bash 会在 runner 上直接报 “WSL ... execvpe(/bin/bash) failed”。cmd 最稳。
 #   - 命令与本地等价（见 README「如何运行」）：start_server.py 起服务 → run.py 跑 pytest → allure 报告。
+# 触发方式：仅手动触发。
+# 原因：本工作流跑在自托管 Windows runner 上，该 runner 不在线时 push 触发的 run 会一直
+# queued 不结束（2026-12-09 已实测一次并手动 cancel）。托管 runner 的 collect 门禁由
+# api-test.yml 负责，本文件只在需要跑真实环境全量时手动 workflow_dispatch。
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -24,7 +25,7 @@ jobs:
       TPSHOP_PASSWORD: ${{ secrets.TPSHOP_PASSWORD }}
       TPSHOP_DB_PASSWORD: ${{ secrets.TPSHOP_DB_PASSWORD }}
       # 本机运行时资产目录（_runtime/_libs 不入库，从这台机器链接进 checkout）
-      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\DSH\DSH_project\TPSHOP接口自动化测试项目' }}
+      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\DSH\test-projects\tpshop-api-test' }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -99,7 +100,7 @@ jobs:
       TPSHOP_USERNAME: ${{ secrets.TPSHOP_USERNAME }}
       TPSHOP_PASSWORD: ${{ secrets.TPSHOP_PASSWORD }}
       TPSHOP_DB_PASSWORD: ${{ secrets.TPSHOP_DB_PASSWORD }}
-      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\DSH\DSH_project\TPSHOP接口自动化测试项目' }}
+      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\DSH\test-projects\tpshop-api-test' }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
