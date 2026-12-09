@@ -28,14 +28,6 @@ class LoginApi(BaseApi):
         account = cfg.account
         return self.do_login(username or account["username"], password or account["password"])
 
-    def login_ok(self, username: Optional[str] = None, password: Optional[str] = None) -> ApiResponse:
-        """登录并确认成功；失败直接抛异常，避免后续用例带着无效会话继续跑。"""
-        resp = self.login(username, password)
-        body = resp.body
-        if body.get("status") != 1:
-            raise AssertionError(f"登录失败，无法继续：{resp.brief()}")
-        return resp
-
     def logout(self) -> ApiResponse:
         return self.get("/logout")
 

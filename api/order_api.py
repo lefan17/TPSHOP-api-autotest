@@ -25,9 +25,4 @@ class OrderApi(BaseApi):
         return self.get("/order_detail", params={"id": order_id})
 
     def cancel(self, order_id: int) -> ApiResponse:
-        """取消订单。
-
-        注意：Order 控制器用 I('get.id') 读取订单号，只能用 GET 查询参数传 id，
-        用 POST 表单体会读不到（这是真实踩过的坑，别改回 self.post）。
-        """
-        return self.get("/cancel_order", params={"id": order_id})
+        return self.post("/cancel_order", data={"id": order_id})

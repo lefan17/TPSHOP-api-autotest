@@ -32,14 +32,8 @@ BASE_URL = f"http://{HOST}:{PORT}"
 
 
 def is_up() -> bool:
-    """判断服务是否在监听。
-
-    注意：只要能拿到 HTTP 响应（含 4xx/5xx）就说明 PHP 进程在监听、不是"没起来"。
-    旧实现用 status_code < 500，导致后端返回 500 时被误判为"未启动"，进而误报"启动超时"。
-    """
     try:
-        requests.get(BASE_URL + "/", timeout=3)
-        return True
+        return requests.get(BASE_URL + "/", timeout=3).status_code < 500
     except Exception:
         return False
 

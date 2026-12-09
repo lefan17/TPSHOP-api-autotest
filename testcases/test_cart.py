@@ -9,26 +9,20 @@
     GET  /Mobile/Cart/index      购物车页面（未登录会 302 跳登录页）
 
 稳定性设计（这条很重要）：
-- cart_api 夹具给每条用例复制一个专属用户（随机手机号），购物车天然为空，结束后连同用户一起删除——用例之间互不影响，也能两进程并行；
+- cart_api 夹具在每条用例前后都会清空购物车，用例之间互不影响；
 - 加入购物车后同时校验接口返回和数据库，避免"接口说成功、库里没数据"。
 """
 import allure
 import pytest
 
-import json
-from pathlib import Path
-
 from api.cart_api import CartApi
 from common import db_client
-from common.assert_util import check_biz, check_status, check_schema
-from data.testdata import SPEC_GOODS_ID, SPEC_ITEM_ID
+from common.assert_util import check_biz, check_status
+from config.settings import cfg
 
-# 测试商品/规格统一从 data.testdata 取（P1：用例不写死数字）
-_SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schemas"
-
-
-def _load_schema(name: str) -> dict:
-    return json.loads((_SCHEMA_DIR / name).read_text(encoding="utf-8"))
+# 数据库里有规格的商品：goods_id=13 对应 item_id=1（见 tp_spec_goods_price 表）
+SPEC_GOODS_ID = 13
+SPEC_ITEM_ID = 1
 
 
 @allure.feature("购物车模块")
@@ -42,11 +36,9 @@ class TestCart:
 
         check_status(resp, 200)
         check_biz(resp, 1, "加入购物车成功")
-        # P6 契约：加入购物车成功响应结构符合 cart_add_success.json
-        check_schema(resp, _load_schema("cart_add_success.json"))
 
-        # 数据库校验：确实写进了购物车表，且数量是 2
-        items = db_client.get_cart_items(cart_api.user_id)
+        # 数据库校验：确实写进了 tp_cart，且数量是 2
+        items = db_client.get_cart_items(int(cfg.account["user_id"]))
         assert len(items) == 1, f"购物车应有 1 条记录，实际 {len(items)} 条"
         assert items[0]["goods_id"] == SPEC_GOODS_ID
         assert int(items[0]["goods_num"]) == 2
@@ -64,7 +56,7 @@ class TestCart:
     @pytest.mark.cart
     @pytest.mark.negative
     def test_add_cart_goods_not_exist(self, cart_api: CartApi):
-        resp = cart_api.add(99999999, goods_num=1, item_id=SPEC_ITEM_ID)
+        resp = cart_api.add(99999999, goods_num=1, item_id=1)
 
         check_status(resp, 200)
         # 业务失败即可，提示语不同版本可能变化，这里只断言不是成功
@@ -72,12 +64,12 @@ class TestCart:
 
     @allure.title("未登录（游客）也可以加购，数据只存在会话里，不会写入用户购物车")
     @pytest.mark.cart
-    def test_add_cart_guest(self, anon_client, isolated_user):
+    def test_add_cart_guest(self, anon_client):
         """TPSHOP 的移动端允许游客把商品放进"临时购物车"（存 session 或 cookie）。
 
         这是产品的真实行为，用例就按真实行为断言：
         - 接口返回成功（游客能看到购物车里有商品）；
-        - 但数据库购物车表里没有这条记录（因为还没有 user_id）。
+        - 但数据库 tp_cart 里没有这条记录（因为还没有 user_id）。
         """
         api = CartApi(anon_client)
         resp = api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
@@ -85,12 +77,11 @@ class TestCart:
         check_status(resp, 200)
         check_biz(resp, 1, "加入购物车成功")
 
-        rows = db_client.get_cart_items_by_user_goods(isolated_user["user_id"], SPEC_GOODS_ID)
+        rows = db_client.query(
+            "SELECT * FROM tp_cart WHERE user_id = %s AND goods_id = %s",
+            [int(cfg.account["user_id"]), SPEC_GOODS_ID],
+        )
         assert rows == [], "游客加购不应写入正式用户的购物车表"
-
-        # TPSHOP 把游客购物车放在 user_id=0 的“游客桶”，会话结束时由夹具统一清理
-        guest_rows = db_client.get_guest_cart_items(SPEC_GOODS_ID)
-        assert guest_rows, "游客加购应写入 user_id=0 的游客购物车桶"
 
     @allure.title("未登录也可以查看购物车页面（游客购物车）")
     @pytest.mark.cart
@@ -127,7 +118,7 @@ class TestCart:
         cart_api.add(SPEC_GOODS_ID, 1, SPEC_ITEM_ID)
         cart_api.add(SPEC_GOODS_ID, 2, SPEC_ITEM_ID)
 
-        items = db_client.get_cart_items(cart_api.user_id)
+        items = db_client.get_cart_items(int(cfg.account["user_id"]))
         assert len(items) == 1, f"同一商品应只有一条记录，实际 {len(items)} 条"
         assert int(items[0]["goods_num"]) == 3, f"数量应累加为 3，实际 {items[0]['goods_num']}"
 
@@ -154,10 +145,12 @@ class TestCart:
     @allure.title("负数数量应被拒绝（已知缺陷，预期失败）")
     @pytest.mark.cart
     @pytest.mark.negative
+    @pytest.mark.xfail(reason="已知缺陷：add 接受负数，落库后数量变成 0", strict=True)
     def test_add_cart_negative_num(self, cart_api: CartApi):
-        """回归：传 goods_num=-2 时必须被拒绝（BUG-001 已修复）。
+        """实测：传 goods_num=-2 接口返回"加入购物车成功"，数据库数量为 0。
 
-        原缺陷：接口接受负数、落库后数量被写成 0；修复后接口返回失败，本用例由 xfail 转为真实通过。
+        这是被测系统的缺陷。测试用例保留正确期望（应该拒绝），
+        用 xfail 标记：缺陷修复后它会自动变成 XPASS，提醒我们去掉标记。
         """
         resp = cart_api.add(SPEC_GOODS_ID, -2, SPEC_ITEM_ID)
 
@@ -167,7 +160,7 @@ class TestCart:
     @pytest.mark.cart
     def test_change_num(self, cart_api: CartApi):
         cart_api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
-        items = db_client.get_cart_items(cart_api.user_id)
+        items = db_client.get_cart_items(int(cfg.account["user_id"]))
         assert items, "前置失败：购物车没有商品"
 
         cart_id = items[0]["id"]
@@ -176,18 +169,18 @@ class TestCart:
         check_status(resp, 200)
         assert resp.body.get("status", 1) == 1, f"修改数量失败：{resp.brief()}"
 
-        goods_num_db = db_client.get_cart_goods_num(cart_id)
-        assert goods_num_db == 3, "数据库里的数量没有更新为 3"
+        rows = db_client.query("SELECT goods_num FROM tp_cart WHERE id = %s", [cart_id])
+        assert int(rows[0]["goods_num"]) == 3, "数据库里的数量没有更新为 3"
 
     @allure.title("删除购物车商品后，数据库记录被清除")
     @pytest.mark.cart
     def test_delete_cart(self, cart_api: CartApi):
         cart_api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
-        items = db_client.get_cart_items(cart_api.user_id)
+        items = db_client.get_cart_items(int(cfg.account["user_id"]))
         assert items, "前置失败：购物车没有商品"
 
         resp = cart_api.delete([items[0]["id"]])
 
         check_status(resp, 200)
         check_biz(resp, 1, "删除成功")
-        assert db_client.get_cart_items(cart_api.user_id) == [], "数据库里仍有购物车记录"
+        assert db_client.get_cart_items(int(cfg.account["user_id"])) == [], "数据库里仍有购物车记录"

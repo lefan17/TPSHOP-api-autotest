@@ -9,6 +9,7 @@ reports/
 _app/
 _runtime/
 _libs/
+.venv/
 
 # ===== IDE =====
 .idea/
@@ -20,11 +21,25 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# ===== 本地敏感配置（真实口令不入库）=====
+# ===== 本地敏感配置（真实口令不入库；模板见 config/config.example.yaml）=====
 config/config.yaml
+.env
 
 # ===== 备份 / 临时 =====
 *.bak-*
+*.log
+pytest-cache-files-*/
+.pytest_tmp/
+.remote_backup_*/
+_diag_*
 
-# local seed dump (full DB export, contains real user data) - must not be committed
-deploy/init/*.sql
+# ===== 工具/会话产物（不属于项目源码）=====
+.agent-teams/
+.codeartsdoer/
+_probe_*
+.pytest-tmp/
+.tmp-pytest-base/
+.tmp_pytest/
+tmpe2ql4rfd/
+_pull_remote_assets.py
+_diff_remote.py

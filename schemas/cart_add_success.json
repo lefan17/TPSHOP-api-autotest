@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "TPSHOP 加入购物车成功响应",
-  "description": "对应 POST /Mobile/Cart/add 成功时的返回结构（写路径；控制器 Cart.php 返回 ['status'=>1,'msg'=>'加入购物车成功']，只约束关键字段，其余允许扩展）",
+  "title": "TPSHOP 加入购物车响应",
+  "description": "对应 POST /Mobile/Cart/add 成功返回（只约束关键字段）",
   "type": "object",
   "required": ["status", "msg"],
   "properties": {

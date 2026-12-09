@@ -6,7 +6,7 @@ HTTP 请求客户端
 
 它做了 5 件事（也是初学者最该理解的部分）：
 1. 统一拼 URL：业务代码只写 /Mobile/User/do_login，不用关心 base_url 和入口文件；
-2. 统一超时与重试：网络抖动时自动重试，避免"偶发失败"污染结果；
+2. 统一超时与重试：网络抖动时自动重试（仅幂等方法 GET/HEAD 或连接类错误；POST 等写操作读超时不重试），避免"偶发失败"污染结果；
 3. 统一日志：每次请求的地址、参数（密码脱敏）、状态码、耗时都记下来；
 4. 不主动抛异常：返回 ApiResponse 包装对象，让用例自己断言，失败信息更清楚；
 5. 会话保持：底层用 requests.Session，登录后的 cookie 自动带到后续请求。
@@ -154,6 +154,9 @@ class HttpClient:
 
         last_error: Optional[Exception] = None
         attempts = self.retry + 1
+        # 幂等方法（无副作用）可安全重试；非幂等写操作（POST/PUT/DELETE/PATCH）一旦请求
+        # 可能已被服务端处理，重试将造成重复加购/建地址/下单，必须禁止自动重试（F10）。
+        idempotent = method in ("GET", "HEAD", "OPTIONS", "TRACE")
         for attempt in range(1, attempts + 1):
             start = time.perf_counter()
             try:
@@ -189,19 +192,32 @@ class HttpClient:
                     method, url, raw.status_code, elapsed_ms, resp.text[:200].replace("\n", " "),
                 )
 
-                # 服务端临时错误才重试，4xx 属于业务问题，不重试
-                if raw.status_code in (502, 503, 504) and attempt < attempts:
-                    log.warning("服务端 %s，第 %s 次重试", raw.status_code, attempt)
+                # 5xx 属服务端临时错误：仅幂等方法重试；非幂等写操作重试可能重复提交，不重试。
+                if raw.status_code in (502, 503, 504) and idempotent and attempt < attempts:
+                    log.warning("服务端 %s，第 %s 次重试（幂等方法 %s）", raw.status_code, attempt, method)
                     time.sleep(self.retry_delay)
                     continue
                 return resp
 
             except (requests.ConnectionError, requests.Timeout) as exc:
                 last_error = exc
-                log.warning("请求异常（第 %s/%s 次）：%s", attempt, attempts, exc)
-                if attempt < attempts:
+                # 区分两类异常：
+                # - 连接类错误（ConnectTimeout / ConnectionError）：请求通常未送达服务端，任何方法都可安全重试；
+                # - 读超时（Timeout）：请求可能已被服务端处理，非幂等写操作重试会重复提交，禁止重试。
+                is_connect_error = isinstance(exc, requests.exceptions.ConnectTimeout) or (
+                    isinstance(exc, requests.ConnectionError) and not isinstance(exc, requests.Timeout)
+                )
+                retry_allowed = idempotent or is_connect_error
+                log.warning(
+                    "请求异常（第 %s/%s 次，method=%s，idempotent=%s，connect_error=%s）：%s",
+                    attempt, attempts, method, idempotent, is_connect_error, exc,
+                )
+                if retry_allowed and attempt < attempts:
                     time.sleep(self.retry_delay)
                     continue
+                if not retry_allowed:
+                    log.warning("非幂等写操作 %s 发生读超时，按策略不自动重试，避免重复提交", method)
+                break
 
         # 全部重试失败：返回一个 0 状态码的响应，让用例断言时能看到明确原因
         log.error("请求最终失败：%s %s -> %s", method, url, last_error)

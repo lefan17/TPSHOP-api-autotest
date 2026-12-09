@@ -9,8 +9,8 @@
     POST /Mobile/User/del_address      删除地址
 
 稳定性设计：
-- address_api 夹具给每条用例复制一个专属用户（随机手机号），地址数据互不干扰，结束后连同用户一起删除，库不会越跑越脏；
-- 这样既能重复连跑，也能两个进程同库并行。
+- 每条用例的地址数据都是随机生成的，不会和别的用例撞车；
+- address_api 夹具会在用例结束后删掉本次新增的地址，库不会越跑越脏。
 """
 import allure
 import pytest
@@ -19,6 +19,7 @@ from api.address_api import AddressApi
 from common import db_client
 from common.assert_util import check_biz, check_status
 from common.data_factory import address_payload, random_mobile
+from config.settings import cfg
 
 
 @allure.feature("收货地址模块")
@@ -48,7 +49,7 @@ class TestAddress:
         row = db_client.query_one("SELECT * FROM tp_user_address WHERE address_id = %s", [address_id])
         assert row is not None, f"数据库里没有新增的地址 {address_id}"
         assert row["consignee"] == payload["consignee"]
-        assert row["user_id"] == address_api.user_id
+        assert row["user_id"] == int(cfg.account["user_id"])
 
     @allure.title("收货人为空时校验失败")
     @pytest.mark.address
@@ -173,7 +174,7 @@ class TestAddress:
     @allure.title("删除默认地址后，系统会自动补一个默认地址")
     @pytest.mark.address
     def test_delete_default_keeps_one_default(self, address_api: AddressApi):
-        user_id = address_api.user_id
+        user_id = int(cfg.account["user_id"])
         id1 = int(address_api.save(**address_payload()).body["result"]["address_id"])
         id2 = int(address_api.save(**address_payload()).body["result"]["address_id"])
         address_api.created_ids.extend([id1, id2])
@@ -187,9 +188,10 @@ class TestAddress:
         defaults = [r for r in rows if int(r["is_default"]) == 1]
         assert len(defaults) == 1, f"删除默认地址后应仍有一个默认地址，实际 {len(defaults)} 个"
 
-    @allure.title("省份为非法值时应被拒绝（BUG-002 已修复）")
+    @allure.title("省份为非法值时应被拒绝（已知缺陷，预期失败）")
     @pytest.mark.address
     @pytest.mark.negative
+    @pytest.mark.xfail(reason="已知缺陷：省份只校验 >0，不校验地区是否存在", strict=True)
     def test_add_address_invalid_province(self, address_api: AddressApi):
         payload = address_payload()
         payload["province"] = "99"

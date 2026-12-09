@@ -43,17 +43,3 @@ class CartApi(BaseApi):
     def async_update(self, cart: Optional[Dict[str, Any]] = None) -> ApiResponse:
         """购物车实时计算，返回选中的商品和价格信息（JSON）。"""
         return self.post("/AsyncUpdateCart", data={} if cart is None else cart)
-
-    def submit_order(self, address_id: int = 0, action: str = "", **extra: Any) -> ApiResponse:
-        """提交订单（真正下单）。
-
-        对应 Cart/cart3：必须带 act=submit_order 才下单，否则接口只做"算价"。
-        - address_id：收货地址 id（0 表示不用地址，测试里一般传真实地址）
-        - action：留空=按购物车选中项下单；"buy_now"=直接购买（不经过购物车）
-        成功返回 {"status":1,"msg":"提交订单成功","result":"<order_sn>"}。
-        """
-        data: Dict[str, Any] = {"act": "submit_order", "address_id": address_id}
-        if action:
-            data["action"] = action
-        data.update(extra)
-        return self.post("/cart3", data=data)

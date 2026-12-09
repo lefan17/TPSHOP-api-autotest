@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TPSHOP 新增/编辑收货地址响应",
+  "description": "对应 POST /Mobile/User/addressSave 成功返回（只约束关键字段）",
+  "type": "object",
+  "required": ["status", "msg", "result"],
+  "properties": {
+    "status": { "type": "integer", "const": 1 },
+    "msg": { "type": "string" },
+    "result": {
+      "type": "object",
+      "required": ["address_id"],
+      "properties": {
+        "address_id": { "type": ["integer", "string"] }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

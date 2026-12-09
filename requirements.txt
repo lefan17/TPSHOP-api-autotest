@@ -11,3 +11,4 @@ jsonschema>=4.20
 allure-pytest>=2.13
 pytest-rerunfailures>=14.0
 pytest-html>=4.0
+pytest-xdist>=3.5

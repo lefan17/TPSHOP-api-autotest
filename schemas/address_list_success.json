@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TPSHOP 收货地址列表响应",
+  "description": "对应 GET /Mobile/User/ajaxAddressList，成功时返回 JSON 数组（可能为空数组）",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["address_id"],
+    "properties": {
+      "address_id": { "type": ["integer", "string"] },
+      "consignee": { "type": "string" },
+      "mobile": { "type": "string" }
+    },
+    "additionalProperties": true
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TPSHOP 商品分类响应",
+  "description": "对应 GET /Mobile/Goods/ajax_category 成功返回（只约束关键字段，其余允许扩展）",
+  "type": "object",
+  "required": ["status", "category1"],
+  "properties": {
+    "status": { "type": "integer", "const": 1 },
+    "category1": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "mobile_name"],
+        "properties": {
+          "id": { "type": ["integer", "string"] },
+          "mobile_name": { "type": "string" },
+          "parent_id": { "type": ["integer", "string"] },
+          "level": { "type": ["integer", "string"] }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

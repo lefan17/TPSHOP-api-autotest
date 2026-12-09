@@ -32,6 +32,17 @@ class Settings:
 
     def __init__(self, config_path: Path | None = None) -> None:
         self._path = Path(config_path) if config_path else ROOT_DIR / "config" / "config.yaml"
+        if not self._path.exists():
+            # 干净检出（CI / clone 后）没有本地真实配置，回落到模板，
+            # 保证 collect 与只读用例不因缺文件直接崩；需要真跑用例时按提示建 config.yaml。
+            example = ROOT_DIR / "config" / "config.example.yaml"
+            if example.exists():
+                self._path = example
+            else:
+                raise FileNotFoundError(
+                    f"缺少配置文件 {self._path}，也没有模板 {example}。"
+                    f"请复制 config/config.example.yaml 为 config/config.yaml 并填入本机环境值。"
+                )
         with open(self._path, "r", encoding="utf-8") as f:
             self._raw: Dict[str, Any] = yaml.safe_load(f) or {}
 
@@ -70,11 +81,33 @@ class Settings:
     # ------------------------------------------------------------------
     @property
     def account(self) -> Dict[str, Any]:
-        acc = dict(self._raw.get("account", {}))
+        """返回当前测试账号。
+
+        并行执行（pytest-xdist）时，每个 worker 用账号池里各自独立的账号，
+        避免多个进程操作同一账号的购物车 / 地址而互相覆盖（数据竞争）。
+        非并行时（worker=master）使用池里第一个。
+        环境变量 TPSHOP_USERNAME/PASSWORD/USER_ID 优先级最高，方便 CI 注入。
+        """
+        pool = self._raw.get("account_pool") or []
+        if pool:
+            worker = os.getenv("PYTEST_XDIST_WORKER", "master")
+            if worker.startswith("gw"):
+                try:
+                    index = int(worker[2:])
+                except ValueError:
+                    index = 0
+            else:
+                index = 0
+            acc = dict(pool[index % len(pool)])
+        else:
+            acc = dict(self._raw.get("account", {}))
+
         if os.getenv("TPSHOP_USERNAME"):
             acc["username"] = os.getenv("TPSHOP_USERNAME")
         if os.getenv("TPSHOP_PASSWORD"):
             acc["password"] = os.getenv("TPSHOP_PASSWORD")
+        if os.getenv("TPSHOP_USER_ID"):
+            acc["user_id"] = int(os.getenv("TPSHOP_USER_ID"))
         return acc
 
     # ------------------------------------------------------------------

@@ -16,7 +16,6 @@ import allure
 import pytest
 
 from api.login_api import LoginApi
-from common import db_client
 from common.assert_util import check_biz, check_elapsed, check_status
 from config.settings import cfg
 
@@ -89,8 +88,7 @@ class TestLogin:
     def test_login_by_email(self, anon_client):
         """TPSHOP 的登录逻辑允许手机号或邮箱，这里验证邮箱通道。"""
         api = LoginApi(anon_client)
-        email = db_client.get_user_by_id(int(cfg.account["user_id"]))["email"]
-        resp = api.do_login(email, cfg.account["password"])
+        resp = api.do_login("autotest@example.com", cfg.account["password"])
 
         check_status(resp, 200)
         check_biz(resp, 1, "登陆成功")
@@ -100,7 +98,8 @@ class TestLogin:
     @pytest.mark.login
     def test_login_keeps_session(self, anon_client):
         api = LoginApi(anon_client)
-        api.login_ok()
+        # 分层约定：登录成功由用例层断言（api.login_ok 已移除）
+        check_biz(api.login(), 1, "登陆成功")
 
         resp = api.ajax_address_list()
         check_status(resp, 200)
@@ -111,7 +110,7 @@ class TestLogin:
     @pytest.mark.login
     def test_logout(self, anon_client):
         api = LoginApi(anon_client)
-        api.login_ok()
+        check_biz(api.login(), 1, "登陆成功")
 
         resp = api.logout()
         # 退出登录通常是 302 跳转首页

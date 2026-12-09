@@ -40,7 +40,7 @@ from config.settings import cfg  # noqa: E402
 
 def banner() -> None:
     print("=" * 78)
-    print(" TPSHOP 接口自动化测试")
+    print(" TPSHOP 商城接口自动化测试")
     print("=" * 78)
     print(f" 当前环境    : {cfg.env}")
     print(f" 被测地址    : {cfg.base_url}")
