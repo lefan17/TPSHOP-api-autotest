@@ -57,7 +57,7 @@ def wait_service(timeout: int = 20) -> bool:
     for i in range(timeout):
         try:
             resp = requests.get(url, timeout=3)
-            if resp.status_code < 500:
+            if resp.status_code in (200, 301, 302):
                 print(f"[OK] 被测系统可访问：{url}（HTTP {resp.status_code}）")
                 return True
         except Exception:

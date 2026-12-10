@@ -16,6 +16,7 @@ import pytest
 from api.goods_api import GoodsApi
 from api.login_api import LoginApi
 from common.assert_util import check_biz, check_elapsed, check_status
+from data.testdata import SPEC_GOODS_ID
 
 
 @allure.feature("通用健壮性")
@@ -57,14 +58,18 @@ class TestCommon:
 @allure.story("响应性能")
 class TestPerformance:
     @allure.title("商品详情接口响应时间在 3 秒以内")
+    @pytest.mark.slow
+    @pytest.mark.goods
     def test_goods_info_elapsed(self, anon_client):
         api = GoodsApi(anon_client)
-        resp = api.goods_info(13)
+        resp = api.goods_info(SPEC_GOODS_ID)
 
         check_status(resp, 200)
         check_elapsed(resp, 3000)
 
     @allure.title("商品分类接口响应时间在 2 秒以内")
+    @pytest.mark.slow
+    @pytest.mark.goods
     def test_category_elapsed(self, anon_client):
         api = GoodsApi(anon_client)
         resp = api.ajax_category()

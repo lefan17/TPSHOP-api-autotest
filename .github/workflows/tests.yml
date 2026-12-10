@@ -90,7 +90,7 @@ jobs:
   # 启用：仓库 Settings → Variables 新增 TPSHOP_DOCKER_CI=true。
   # 说明：被测系统源码 _app/www 属被测应用（不入测试仓库），仍从本机资产目录
   #       junction 进来作为 compose 的 tpshop 构建上下文；数据库结构与种子数据
-  #       来自 deploy/init/01_tpshop.sql，已随仓库提供。
+  #       来自 deploy/init/01_tpshop.sql，但该种子库未随仓库提供（需自备）。
   # ---------------------------------------------------------------------
   api-tests-hermetic:
     if: ${{ vars.TPSHOP_DOCKER_CI == 'true' }}

@@ -27,7 +27,7 @@ python run.py -m smoke                     # 只跑冒烟用例
 python run.py -k cart                      # 只跑名字带 cart 的用例
 python run.py testcases/test_login.py      # 只跑登录模块
 python run.py --no-report                  # 不生成报告
-python run.py -n 2                         # 并行执行（账号池隔离，结果与串行一致）
+python run.py -n 2                         # 并行执行（账号池数据隔离，非并发正确性验证）
 python start_server.py --status            # 查看被测服务状态
 python start_server.py --stop              # 停止被测服务
 ```
@@ -38,6 +38,8 @@ python start_server.py --stop              # 停止被测服务
 | --- | --- | --- |
 | [接口自动化测试项目说明书](docs/接口自动化测试项目说明书.md) | 逐文件、逐调用链讲这个项目怎么跑（14 章） | 第一次接触本项目的人 |
 | [企业级接口自动化测试额外技术](docs/企业级接口自动化测试额外技术.md) | 本项目缺的企业级技术、体系与落地路线（15 章） | 想把项目做到企业水准的人 |
+| [质量检测报告（2026-12-10）](docs/质量检测报告-2026-12-10.md) | 项目水平六维度评分、问题/缺陷清单、风险与作用 | 测试/研发负责人 |
+| [补测方案-六维度（2026-12-10）](docs/补测方案-六维度-2026-12-10.md) | 正向/逆向/边界/异常流/并发时序/权限的补测用例清单 | 用例设计与执行人员 |
 
 > 知识点基线：项目按《软件测试与自动化测试知识点总汇总_彻底改版.md》（25 章）组织，
 > 其中**第 14 章「接口测试与接口自动化」**是本项目的主线，对照表见说明书第 11 章。
@@ -66,7 +68,7 @@ tpshop-api-test/
 │   ├── db_client.py        # 数据库工具（查询校验）
 │   ├── data_factory.py     # 测试数据工厂（随机手机号、地址）
 │   └── logger.py           # 日志
-├── testcases/              # 用例层（13 个文件、92 条用例）
+├── testcases/              # 用例层（16 个文件、108 条用例，约 102 个有效场景）
 │   ├── conftest.py         # 全局夹具（登录态、账号池、数据清理、健康检查）
 │   ├── test_login.py       # 登录
 │   ├── test_login_data_driven.py  # 数据驱动登录（YAML）
@@ -92,14 +94,14 @@ tpshop-api-test/
 | 能力 | 做法 |
 | --- | --- |
 | 分层解耦 | 用例 → 接口对象 → HTTP 客户端 → 配置，改地址只改 `config.yaml` |
-| 稳定 | 用例自带数据准备与清理；会话级登录复用；失败重试机制 |
+| 稳定 | 用例自带数据准备与清理；会话级登录复用；仅对幂等方法（GET/HEAD）与连接类错误重试 5xx，POST 读超时不重试 |
 | 准确 | 接口返回 + 数据库双重校验；断言失败自动打印请求与响应摘要 |
 | 可读 | Allure 的 feature/story/title 三级命名，中文用例标题 |
 | 数据驱动 | `data/login_cases.yaml` 集中管理场景数据 |
 | 契约测试 | 核心接口用 JSON Schema 校验响应结构，字段改名/类型变化/缺必填即报警 |
 | 安全专项 | 水平越权（IDOR）+ 未授权访问矩阵 + 参数注入探测 |
-| 并行执行 | pytest-xdist 多进程 + 账号池隔离，`-n 2` 结果与串行一致 |
-| 持续集成 | GitHub Actions：push 自动 collect 门禁，配置 Secret 后可对目标环境跑冒烟 |
+| 并行执行 | pytest-xdist 多进程 + 账号池隔离；只证明数据不互相污染，不证明并发结果正确 |
+| 持续集成 | GitHub Actions：托管 Runner 的 collect 门禁（push/PR）；全量工作流为自托管 Runner、仅手动触发 |
 
 ## 详细文档
 
@@ -107,10 +109,12 @@ tpshop-api-test/
 
 ## 持续集成（CI）
 
-仓库内置 GitHub Actions 工作流 `.github/workflows/api-test.yml`：
+仓库内置两个 GitHub Actions 工作流：
 
-- **collect（push / PR 自动跑）**：安装依赖并执行 `pytest --collect-only`，验证依赖、import 与 pytest 配置完好（不依赖被测服务，稳定必绿）。
-- **smoke（手动触发）**：在 Actions 页面手动运行，且仓库配置了 `TPSHOP_BASE_URL` / `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` 三个 Secrets 时，才对目标环境执行 `python run.py -m smoke`。
+- `.github/workflows/api-test.yml`（托管 Runner）：**collect（push / PR 自动跑）** 安装依赖并执行 `pytest --collect-only`，验证依赖、import 与 pytest 配置完好（不依赖被测服务，稳定必绿）；**smoke（手动触发）** 需配置 `TPSHOP_BASE_URL` / `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` 三个 Secrets。
+- `.github/workflows/tests.yml`（self-hosted Windows Runner）：**仅 `workflow_dispatch` 手动触发**，依赖 Runner 在线与本机 `_app/_runtime/_libs`，执行真实全量。**托管 Runner 只跑 collect，不代表“CI 全量绿”。**
+
+> Docker：`Dockerfile` 可构建测试镜像；`docker-compose.yml` 编排 mysql/tpshop/api-tests，但 `deploy/init/01_tpshop.sql` 种子库未随仓库提供，**compose 全栈当前不可直接复跑**。
 
 徽章已指向 `lefan17/TPSHOP-api-autotest`；fork 或改名后同步替换 badge 里的 `OWNER/REPO`。
 

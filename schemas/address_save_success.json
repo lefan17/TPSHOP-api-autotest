@@ -6,7 +6,7 @@
   "required": ["status", "msg", "result"],
   "properties": {
     "status": { "type": "integer", "const": 1 },
-    "msg": { "type": "string" },
+    "msg": { "type": "string", "minLength": 1 },
     "result": {
       "type": "object",
       "required": ["address_id"],

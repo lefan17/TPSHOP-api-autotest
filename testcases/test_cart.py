@@ -19,10 +19,7 @@ from api.cart_api import CartApi
 from common import db_client
 from common.assert_util import check_biz, check_status
 from config.settings import cfg
-
-# 数据库里有规格的商品：goods_id=13 对应 item_id=1（见 tp_spec_goods_price 表）
-SPEC_GOODS_ID = 13
-SPEC_ITEM_ID = 1
+from data.testdata import MISSING_GOODS_ID, SPEC_GOODS_ID, SPEC_ITEM_ID
 
 
 @allure.feature("购物车模块")
@@ -56,11 +53,13 @@ class TestCart:
     @pytest.mark.cart
     @pytest.mark.negative
     def test_add_cart_goods_not_exist(self, cart_api: CartApi):
-        resp = cart_api.add(99999999, goods_num=1, item_id=1)
+        resp = cart_api.add(MISSING_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
 
         check_status(resp, 200)
-        # 业务失败即可，提示语不同版本可能变化，这里只断言不是成功
-        assert resp.body.get("status") != 1, f"不存在的商品不应加入成功：{resp.brief()}"
+        # 实测业务码 0 / msg「购买商品不存在」；再查 DB 确认没有多出购物车行
+        check_biz(resp, 0, "购买商品不存在")
+        items = db_client.get_cart_items(int(cfg.account["user_id"]))
+        assert items == [], f"不存在的商品不应落库，实际 {len(items)} 条"
 
     @allure.title("未登录（游客）也可以加购，数据只存在会话里，不会写入用户购物车")
     @pytest.mark.cart

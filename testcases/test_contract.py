@@ -23,6 +23,7 @@ from api.address_api import AddressApi
 from api.cart_api import CartApi
 from api.goods_api import GoodsApi
 from common.assert_util import check_schema, check_status
+from data.testdata import SPEC_GOODS_ID, SPEC_ITEM_ID
 from common.data_factory import address_payload
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,7 +54,7 @@ class TestContract:
     @allure.title("加入购物车接口响应符合 JSON Schema 契约")
     @pytest.mark.cart
     def test_cart_add_contract(self, cart_api: CartApi):
-        resp = cart_api.add(13, goods_num=1, item_id=1)
+        resp = cart_api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
         check_status(resp, 200)
         check_schema(resp, _load("cart_add_success.json"))
 

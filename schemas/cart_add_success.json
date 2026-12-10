@@ -6,7 +6,7 @@
   "required": ["status", "msg"],
   "properties": {
     "status": { "type": "integer", "const": 1 },
-    "msg": { "type": "string" }
+    "msg": { "type": "string", "minLength": 1 }
   },
   "additionalProperties": true
 }

@@ -29,10 +29,7 @@ from api.order_api import OrderApi
 from common import db_client
 from common.data_factory import now_ms, unique_suffix
 from config.settings import cfg
-
-# 固定商品 13 带规格 item_id=1（购物车接口要求）
-SPEC_GOODS_ID = 13
-SPEC_ITEM_ID = 1
+from data.testdata import SPEC_GOODS_ID, SPEC_ITEM_ID
 
 
 def _foreign_uid() -> int:

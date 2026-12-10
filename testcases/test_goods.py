@@ -16,6 +16,7 @@ import pytest
 from api.goods_api import GoodsApi
 from common import db_client
 from common.assert_util import check_contains, check_status
+from data.testdata import MISSING_GOODS_ID, SPEC_GOODS_ID
 
 
 @allure.feature("商品模块")
@@ -30,7 +31,7 @@ class TestGoods:
         assert goods, "测试前置数据缺失：数据库里没有 goods_id=13 的商品"
 
         api = GoodsApi(anon_client)
-        resp = api.goods_info(13)
+        resp = api.goods_info(SPEC_GOODS_ID)
 
         check_status(resp, 200)
         check_contains(resp, goods["goods_name"])
@@ -40,7 +41,7 @@ class TestGoods:
     @pytest.mark.negative
     def test_goods_info_not_exist(self, anon_client):
         api = GoodsApi(anon_client)
-        resp = api.goods_info(99999999)
+        resp = api.goods_info(MISSING_GOODS_ID)
 
         check_status(resp, 200)
         check_contains(resp, "此商品不存在或者已下架")
@@ -67,7 +68,12 @@ class TestGoods:
         resp = api.search("手机")
 
         check_status(resp, 200)
-        assert len(resp.text) > 1000, f"搜索结果页内容过短，可能是异常页：{resp.brief()}"
+        # 实测：搜索页返回 200 与完整模板（约 35KB），页面含「商品」且无异常页。
+        # Q-10 未确认「命中」以什么为锚点（商品名/价格/销量），因此不写死具体商品名。
+        assert "商品" in resp.text, f"搜索页应包含商品区，实际：{resp.brief()}"
+        assert "系统错误" not in resp.text and "Exception" not in resp.text, (
+            f"搜索页出现异常提示：{resp.brief()}"
+        )
 
     @allure.title("商品列表页可以打开")
     @pytest.mark.goods

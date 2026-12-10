@@ -15,6 +15,8 @@ import string
 import time
 from typing import Dict
 
+from data.testdata import REGION_CITY, REGION_DISTRICT, REGION_PROVINCE, ZIPCODE
+
 # 常用号段，避免生成 199 等被特殊规则拦掉的号码
 _MOBILE_PREFIX = ("130", "131", "132", "135", "136", "137", "138", "139", "150", "151", "158", "159", "186", "187", "188")
 _SURNAMES = ("张", "李", "王", "刘", "陈", "杨", "赵", "黄", "周", "吴")
@@ -52,10 +54,10 @@ def address_payload(user_mobile: str | None = None) -> Dict[str, str]:
     return {
         "consignee": random_consignee(),
         "mobile": user_mobile or random_mobile(),
-        "province": "1",
-        "city": "2",
-        "district": "3",
+        "province": str(REGION_PROVINCE),
+        "city": str(REGION_CITY),
+        "district": str(REGION_DISTRICT),
         "address": random_address(),
-        "zipcode": "100010",
+        "zipcode": ZIPCODE,
         "email": f"autotest_{unique_suffix()}@example.com",
     }

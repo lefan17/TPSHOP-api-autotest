@@ -13,6 +13,7 @@ import pytest
 
 from api.order_api import OrderApi
 from common.assert_util import check_status
+from data.testdata import MISSING_ORDER_ID
 
 
 @allure.feature("订单模块")
@@ -25,7 +26,10 @@ class TestOrder:
         resp = api.order_list()
 
         check_status(resp, 200)
-        assert "订单" in resp.text, f"订单列表页内容异常：{resp.brief()}"
+        assert "我的订单" in resp.text, f"订单列表页标题异常：{resp.brief()}"
+        assert "系统错误" not in resp.text and "Exception" not in resp.text, (
+            f"订单列表页出现异常提示：{resp.brief()}"
+        )
 
     @allure.title("未登录访问订单列表会被重定向到登录页")
     @pytest.mark.order
@@ -41,7 +45,7 @@ class TestOrder:
     @pytest.mark.negative
     def test_order_detail_not_exist(self, login_client):
         api = OrderApi(login_client)
-        resp = api.order_detail(99999999)
+        resp = api.order_detail(MISSING_ORDER_ID)
 
         check_status(resp, 200)
         assert "没有获取到订单信息" in resp.text, f"应提示订单不存在：{resp.brief()}"
@@ -53,7 +57,10 @@ class TestOrder:
         resp = api.order_list(status=1)
 
         check_status(resp, 200)
-        assert "订单" in resp.text, f"按状态筛选的订单页内容异常：{resp.brief()}"
+        assert "待付款" in resp.text, f"按状态筛选后应出现待付款页签：{resp.brief()}"
+        assert "系统错误" not in resp.text and "Exception" not in resp.text, (
+            f"状态筛选页出现异常提示：{resp.brief()}"
+        )
 
     @allure.title("未登录查看订单详情会被重定向")
     @pytest.mark.order

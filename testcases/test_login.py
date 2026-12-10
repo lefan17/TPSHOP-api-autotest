@@ -113,5 +113,14 @@ class TestLogin:
         check_biz(api.login(), 1, "登陆成功")
 
         resp = api.logout()
-        # 退出登录通常是 302 跳转首页
+        # 退出登录通常是 200 系统提示页或 302 跳转首页
         assert resp.status_code in (200, 302), f"退出登录状态码异常：{resp.brief()}"
+
+        # 只断言退出接口返回不够：必须验证原会话真的失效
+        after = api.ajax_address_list()
+        # 实测 TPSHOP 的 302 响应不带 Location 头，因此按状态码判定“被拒”
+        assert after.status_code in (301, 302), (
+            f"登出后原会话仍可访问受保护接口（会话未失效）：{after.brief()}"
+        )
+        if after.text:
+            assert not isinstance(after.json(), list), "登出后受保护接口不应返回正常数据"

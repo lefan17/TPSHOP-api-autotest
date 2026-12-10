@@ -2,8 +2,8 @@
 # TPSHOP 接口自动化测试 —— docker-compose 全栈编排（hermetic / 换机可复现）
 # ---------------------------------------------------------------------
 # 三个服务：
-#   mysql     MySQL 8.4，首次启动自动导入 deploy/init/01_tpshop.sql
-#             （含库表结构 + 业务种子数据：测试账号 4575、商品 13、规格 9_11_15 等）
+#   mysql     MySQL 8.4，首次启动需自备 deploy/init/01_tpshop.sql
+#             （仓库未提供该种子库；compose 全栈当前不可直接复跑）
 #   tpshop    被测系统 TPSHOP（PHP 7.4 + ThinkPHP5，php 内置服务器 + router.php）
 #   api-tests 测试镜像（pytest 工程），经 compose 内网访问 tpshop / mysql
 #
@@ -23,7 +23,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_general_ci
     volumes:
-      # 首次启动（数据卷为空）时按序执行 init 脚本：建库建表 + 灌种子数据
+      # 首次启动（数据卷为空）时按序执行 init 脚本；需自备 deploy/init/01_tpshop.sql（仓库未提供）
       - ./deploy/init:/docker-entrypoint-initdb.d:ro
       - tpshop-db-data:/var/lib/mysql
     healthcheck:

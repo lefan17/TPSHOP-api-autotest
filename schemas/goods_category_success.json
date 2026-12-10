@@ -8,9 +8,10 @@
     "status": { "type": "integer", "const": 1 },
     "category1": {
       "type": "array",
+      "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["id", "mobile_name"],
+        "required": ["id", "mobile_name", "level"],
         "properties": {
           "id": { "type": ["integer", "string"] },
           "mobile_name": { "type": "string" },

@@ -41,6 +41,7 @@ _verify*
 _fix_doc*
 
 # ===== 工具/会话产物（不属于项目源码）=====
+.security/
 .agent-teams/
 .codeartsdoer/
 _probe*

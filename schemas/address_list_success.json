@@ -5,7 +5,7 @@
   "type": "array",
   "items": {
     "type": "object",
-    "required": ["address_id"],
+    "required": ["address_id", "consignee", "mobile"],
     "properties": {
       "address_id": { "type": ["integer", "string"] },
       "consignee": { "type": "string" },

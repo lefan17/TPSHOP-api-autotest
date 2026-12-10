@@ -31,6 +31,7 @@ from api.order_api import OrderApi
 from common import db_client
 from common.assert_util import check_biz, check_status
 from common.data_factory import now_ms, unique_suffix
+from data.testdata import MISSING_ORDER_ID
 from config.settings import cfg
 
 
@@ -79,7 +80,7 @@ class TestCoverageGaps:
     @pytest.mark.goods
     @pytest.mark.xfail(
         reason="已知缺陷：模板 ajaxGoodsList.html 遍历 goods_list，但控制器 assign 的变量名是 lists，接口恒返回空内容",
-        strict=False,
+        strict=True,
     )
     def test_ajax_goods_list_positive(self, anon_client):
         resp = GoodsApi(anon_client).ajax_goods_list(0)
@@ -119,6 +120,6 @@ class TestCoverageGaps:
     @pytest.mark.order
     @pytest.mark.negative
     def test_order_cancel_not_exist(self, login_client):
-        resp = OrderApi(login_client).cancel(99999999)
+        resp = OrderApi(login_client).cancel(MISSING_ORDER_ID)
         check_status(resp, 200)
         check_biz(resp, -1, "订单不存在")
