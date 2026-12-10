@@ -15,6 +15,11 @@ name: tpshop-api-tests
 on:
   workflow_dispatch:
 
+# 同一分支同一时间只跑一个全量，避免手动连点造成多个 run 一起排队
+concurrency:
+  group: tpshop-full-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   api-tests:
     runs-on: [ self-hosted, Windows, X64 ]
