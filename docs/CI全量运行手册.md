@@ -1,7 +1,7 @@
 # CI 全量运行手册（self-hosted Windows Runner）
 
 > 应用场景：托管 Runner 的 collect 只能证明“依赖/收集正常”，真实接口全量必须在能访问被测系统的自托管 Runner 上跑。本手册把“Runner 未注册/离线 → 注册并上线 → 拿到全量 success”的全过程写成可执行步骤。
-> 当前状态（2026-12-29复核）：GitHub 远端当前**没有任何已注册 Runner**（`gh api repos/lefan17/TPSHOP-api-autotest/actions/runners` 返回 `total_count=0`；账号为 User，无组织级 Runner 兜底）。本机旧目录 `D:\DSH\DSH_tools\actions-runner\.runner` 仍保留 2026-11-27 配置（agentId=2、agentName=tpshop-local），但没有 Runner 进程/服务，最后监听日志停在 2026-12-05。已配置 3 个 Secrets（`TPSHOP_USERNAME` / `TPSHOP_PASSWORD` / `TPSHOP_DB_PASSWORD`），**缺 `TPSHOP_USER_ID` 与 `TPSHOP_BASE_URL`**：`TPSHOP_USER_ID` 是全量必需（模板默认 1，种子账号实际 `user_id=4575`；不补会导致登录、购物车、地址等按 user_id 校验的用例失败）；`TPSHOP_BASE_URL` 影响手动触发时 smoke 是否真连环境（smoke job 仅在 `workflow_dispatch` 运行，push 会自动 skip）。`_app/_runtime/_libs` 在 `D:\Data\Projects\tpshop-api-test`；MySQL 种子数据已核（user_id=4575、goods_id=13、规格 24 行）。当前阻塞：远端无已注册 Runner（需重新注册并上线）+ `TPSHOP_USER_ID` Secret 未配置。
+> 当前状态（2026-12-29 D4/D5 修复后复核）：自托管 Runner `tpshop-local` 已重新注册并在线（labels `self-hosted, Windows, X64`）；Secrets 已齐 `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` / `TPSHOP_DB_PASSWORD` / `TPSHOP_USER_ID=4575`；`TPSHOP_BASE_URL` 仍缺，仅影响手动触发时托管 smoke 是否真连环境（smoke job 仅 `workflow_dispatch` 运行，push 自动 skip；本机 TPSHOP 不可从云端直连，不应填假值）。**完整 CI 已通过**：run `52475507179`（head `46ae0e3`，workflow_dispatch）`completed/success`，JUnit `110 tests / 0 failures / 0 errors / 0 skipped`（21.878s）；产物 `tpshop-test-reports`（1,800,790 B）已下载核对，Allure `110 passed`。托管 collect run `52475485985` 亦 success。本机旧目录 `D:\DSH\DSH_tools\actions-runner` 当前为有效注册配置（agentName=tpshop-local），由隐藏脚本 `wscript.exe run-hidden.vbs` 拉起；以下第二节保留重新注册的标准步骤，仅在 Runner 再次离线/被移除时执行。
 
 ---
 
@@ -21,7 +21,7 @@
 
 ## 二、注册并启动 Runner（人工，唯一必需步骤）
 
-截至 2026-12-29 复核，GitHub 远端 Runner 列表为空（`total_count=0`）。不能只假设“进程没启动”：先到安装目录 `D:\DSH\DSH_tools\actions-runner` 检查 `.runner`、服务状态与日志。
+截至 2026-12-29 本轮核验，远端 Runner 列表已由 `tpshop-local` online；如后续再次出现 `total_count=0` 或离线，先到安装目录 `D:\DSH\DSH_tools\actions-runner` 检查 `.runner`、进程与日志，必要时按下述步骤重新注册。
 
 ```cmd
 :: 1) 先尝试旧配置（旧注册可能已失效）
@@ -49,8 +49,7 @@
 ## 三、触发与监控
 
 ```bash
-# 1. 取消旧的排队 run（避免 30 分钟前的 run 抢占）
-gh run cancel 48537830128
+# 1. 如有旧的排队 run，可先取消（避免旧 run 抢占）；ID 以 gh run list 为准
 
 # 2. 触发全量（仅 workflow_dispatch）
 gh workflow run tests.yml --ref main
@@ -65,7 +64,7 @@ gh run download <run-id> -n tpshop-test-reports
 
 **验收标准**：
 1. run 状态 `completed` / `success`；
-2. 日志出现 `106 passed, 2 xfailed`、`执行结束，退出码 0`（2026-12-29 本机全量实测口径；CI 本轮未复跑）；
+2. 日志出现 `110 passed, 0 xfailed / 0 failed`、`执行结束，退出码 0`（2026-12-29 最新口径；CI 产物 JUnit 110 tests/0 failures/0 errors/0 skipped，2026-12-29 run 52475507179 success）；
 3. artifact `tpshop-test-reports` 内含 `reports/junit.xml`、`allure-results`、`allure-report`、`logs/`。
 
 ---
@@ -93,5 +92,7 @@ gh run download <run-id> -n tpshop-test-reports
 
 ## 六、当前结论
 
-- **collect：已在托管 Runner 验证通过**（2026-12-29 push run 52462570790，head `274eca6`，success；2026-12-10 run 48540971440、48543014465 亦 success）；本次 smoke job 因事件为 push 被 job 级 `workflow_dispatch` 条件自动跳过。
-- **全量：未执行**；当前远端 Runner `total_count=0`（无已注册 Runner），且缺 `TPSHOP_USER_ID` Secret。按第二节重新注册/启动 Runner、补齐 Secrets 后，手动触发 `gh workflow run tests.yml --ref main`；跑通后把 run id 与输出回填 `docs/验收报告.md` 8.4。
+- **collect：在托管 Runner 验证通过**；最新为 2026-12-29 push run `52475485985`（head `46ae0e3`，success）；历史 `52462570790`（head `274eca6`）、`52463616393`（head `22361af`）亦 success。smoke job 因事件为 push 被 job 级 `workflow_dispatch` 条件自动跳过。
+- **全量：已通过**。重新注册自托管 Runner `tpshop-local`（online，标签 `self-hosted/Windows/X64`）、补齐 `TPSHOP_USER_ID=4575` 后，于 2026-12-29 对 head `46ae0e3` 触发 `tests.yml`：run `52475507179` 状态 `completed/success`；JUnit `110 tests / 0 failures / 0 errors / 0 skipped`，用时 21.878s；Allure summary `total=110, passed=110, flakyTests=[], retryTests=[]`；产物 `tpshop-test-reports` 1,800,790 B（含 `reports/junit.xml`、`allure-results`、`allure-report`、`logs/api_automation.log`）。
+- **修复后本机/Docker 对照**：本地 110 passed / 0 xfailed（24.37s；最终重跑 21.84s）；Docker 全栈新项目+新卷 110 passed（19.01s）；D4/D5 原 strict xfail 已移除并真实 PASSED，新增登录态越权与游客自己车 2 条回归通过。`_app` 为本地运行时资产不入 Git，自托管 CI 通过本机 `_app` 运行被测系统；GitHub 仓库提交仅含测试与文档。
+- **仍未设置**：`TPSHOP_BASE_URL`（无云端可达 TPSHOP 时不填假值，托管 smoke 保持跳过）；不影响自托管完整全量 CI 已通过的事实。详细验收见 `docs/验收报告.md` 第九节。
