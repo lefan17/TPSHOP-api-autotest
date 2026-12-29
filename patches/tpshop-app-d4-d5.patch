@@ -1,0 +1,92 @@
+diff --git a/_app/www/application/common/logic/CartLogic.php b/_app/www/application/common/logic/CartLogic.php
+index 187c599..43a505d 100644
+--- a/_app/www/application/common/logic/CartLogic.php
++++ b/_app/www/application/common/logic/CartLogic.php
+@@ -794,8 +794,18 @@ class CartLogic extends Model
+      */
+     public function changeNum($cart_id, $goods_num)
+     {
++        $cartWhere = ['id' => $cart_id];
++        if ($this->user_id) {
++            $cartWhere['user_id'] = $this->user_id;
++        } else {
++            $cartWhere['user_id'] = 0;
++            $cartWhere['session_id'] = $this->session_id;
++        }
+         $Cart = new Cart();
+-        $cart = $Cart::get($cart_id);
++        $cart = $Cart::get($cartWhere);
++        if (empty($cart)) {
++            return ['status' => 0, 'msg' => '购物车商品不存在', 'result' => ''];
++        }
+ 
+         $cart_goods_where = ['user_id' => $cart['user_id'], 'goods_id' => $cart['goods_id'], 'item_id' => $cart['item_id']];
+         if (!$this->user_id) {
+@@ -830,7 +840,15 @@ class CartLogic extends Model
+         if ($cart['prom_type'] == 7) {
+ //            $carts = $Cart->where(['combination_group_id' => $cart['combination_group_id'], 'id' => ['neq', $cart['id']]])->select();
+             //xwy-2018-6-4,加入购物车改了主商品的combination_group_id为0 ，这里只能能拿id
+-            $carts = $Cart->where(['combination_group_id' => $cart['id'], 'id' => ['neq', $cart['id']]])->select();
++            $comboWhere = [
++                'combination_group_id' => $cart['id'],
++                'id' => ['neq', $cart['id']],
++                'user_id' => $cart['user_id'],
++            ];
++            if (!$this->user_id) {
++                $comboWhere['session_id'] = $cart['session_id'];
++            }
++            $carts = $Cart->where($comboWhere)->select();
+             // 启动事务
+             Db::startTrans();
+             foreach ($carts as $cart_item) {
+@@ -1328,4 +1346,4 @@ class CartLogic extends Model
+         return $storeList;
+     }
+ 
+-}
+\ No newline at end of file
++}
+diff --git a/_app/www/application/home/controller/Cart.php b/_app/www/application/home/controller/Cart.php
+index 4cd1bb9..062552c 100644
+--- a/_app/www/application/home/controller/Cart.php
++++ b/_app/www/application/home/controller/Cart.php
+@@ -107,6 +107,7 @@ class Cart extends Base
+             $this->ajaxReturn(['status' => 0, 'msg' => '请输入数量', 'result' => ['limit_num'=>1]]);
+         }
+         $cartLogic = new CartLogic();
++        $cartLogic->setUserId($this->user_id);
+         $result = $cartLogic->changeNum($cart['id'], $cart['goods_num']);
+         $this->ajaxReturn($result);
+     }
+diff --git a/_app/www/application/mobile/controller/Cart.php b/_app/www/application/mobile/controller/Cart.php
+index 0936d60..3e2fd83 100644
+--- a/_app/www/application/mobile/controller/Cart.php
++++ b/_app/www/application/mobile/controller/Cart.php
+@@ -97,6 +97,7 @@ class Cart extends MobileBase {
+             $this->ajaxReturn(['status' => 0, 'msg' => '请选择要更改的商品', 'result' => '']);
+         }
+         $cartLogic = new CartLogic();
++        $cartLogic->setUserId($this->user_id);
+         $result = $cartLogic->changeNum($cart['id'], $cart['goods_num']);
+         $this->ajaxReturn($result);
+     }
+diff --git a/_app/www/application/mobile/controller/Goods.php b/_app/www/application/mobile/controller/Goods.php
+index 5a9ed58..fb6b676 100644
+--- a/_app/www/application/mobile/controller/Goods.php
++++ b/_app/www/application/mobile/controller/Goods.php
+@@ -178,7 +178,7 @@ class Goods extends MobileBase
+         $limit = " limit " . $page->firstRow . ',' . $page->listRows;
+         $list = DB::query("select *  from __PREFIX__goods $where $order $limit");
+ 
+-        $this->assign('lists', $list);
++        $this->assign('goods_list', $list);
+         $html = $this->fetch('ajaxGoodsList'); //return $this->fetch('ajax_goods_list');
+         exit($html);
+     }
+@@ -684,4 +684,4 @@ class Goods extends MobileBase
+     }
+ 
+ 
+-}
+\ No newline at end of file
++}

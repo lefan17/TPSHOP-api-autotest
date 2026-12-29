@@ -117,6 +117,7 @@ tpshop-api-test/
 
 - `.github/workflows/api-test.yml`（托管 Runner）：**collect（push / PR 自动跑）** 安装依赖并执行 `pytest --collect-only`，验证依赖、import 与 pytest 配置完好（不依赖被测服务，稳定必绿）；**smoke（手动触发）** 需配置 `TPSHOP_BASE_URL` / `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` / `TPSHOP_USER_ID` 四个 Secrets（种子账号 `user_id=4575`，缺 `TPSHOP_USER_ID` 会落回模板默认 1 导致登录/DB 校验失败）。
 - `.github/workflows/tests.yml`（self-hosted Windows Runner）：**仅 `workflow_dispatch` 手动触发**，依赖 Runner 在线与本机 `_app/_runtime/_libs`，执行真实全量。**托管 Runner 只跑 collect，不代表“CI 全量绿”。**
+- `_app/` 被 `.gitignore` 忽略、不随仓库分发；其 D4/D5 修复以受控补丁留档在 [`patches/README.md`](patches/README.md)，可用 `scripts/apply_tpshop_app_patch.ps1` 按哈希校验应用或回滚（详见补丁说明）。
 
 > Docker：`Dockerfile` 可构建测试镜像；`docker-compose.yml` 编排 mysql/tpshop/api-tests；`deploy/init/01_tpshop.sql` 种子库未随仓库提供（2026-12-29 已从旧仓迁入本地活跃仓，但被 `.gitignore` 忽略、不入库），**新克隆仓库的 compose 全栈仍不可直接复跑**。`scripts/run_stack.sh` 会把 `config/config.yaml` 的测试账号（含 `user_id`）导出为 `TPSHOP_USERNAME/PASSWORD/USER_ID`，供 compose 注入容器；若账号数字 ID 不是示例默认的 1，必须让 `TPSHOP_USER_ID` 与种子库一致。
 
