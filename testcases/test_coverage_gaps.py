@@ -16,9 +16,8 @@
    - 反向：取消不存在的订单返回"订单不存在"。
 
 说明：
-- ajaxGoodsList 实测恒返回空内容，根因是模板 ajaxGoodsList.html 遍历的变量名是 goods_list，
-  而控制器 assign 的变量名是 lists（名字不匹配），属被测系统真 bug，正向用例用 xfail 标注，
-  修复后会自动 XPASS 提醒去掉标记。
+- ajaxGoodsList 曾因模板 ajaxGoodsList.html 遍历 goods_list、控制器却 assign 为 lists 而恒返回空；
+  被测系统已于 2026-12-29 修复（控制器统一 assign goods_list），正向用例作为回归保留。
 """
 from __future__ import annotations
 
@@ -78,15 +77,11 @@ class TestCoverageGaps:
     # ---------------- Goods.ajax_goods_list ----------------
     @allure.title("分类商品列表接口返回商品 HTML 片段（ajaxGoodsList 正向）")
     @pytest.mark.goods
-    @pytest.mark.xfail(
-        reason="已知缺陷：模板 ajaxGoodsList.html 遍历 goods_list，但控制器 assign 的变量名是 lists，接口恒返回空内容",
-        strict=True,
-    )
     def test_ajax_goods_list_positive(self, anon_client):
         resp = GoodsApi(anon_client).ajax_goods_list(0)
         check_status(resp, 200)
         assert len(resp.text) > 0, (
-            "分类商品列表应返回商品 HTML 片段，实际为空（goods_list 与 lists 变量名不匹配）"
+            "分类商品列表应返回商品 HTML 片段，实际为空"
         )
 
     @allure.title("不存在的分类不应 500（ajaxGoodsList 边界）")

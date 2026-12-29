@@ -61,14 +61,14 @@ class TestCart:
         items = db_client.get_cart_items(int(cfg.account["user_id"]))
         assert items == [], f"不存在的商品不应落库，实际 {len(items)} 条"
 
-    @allure.title("未登录（游客）也可以加购，数据只存在会话里，不会写入用户购物车")
+    @allure.title("未登录（游客）也可以加购，临时车不写入正式用户购物车")
     @pytest.mark.cart
     def test_add_cart_guest(self, anon_client):
         """TPSHOP 的移动端允许游客把商品放进"临时购物车"（存 session 或 cookie）。
 
         这是产品的真实行为，用例就按真实行为断言：
         - 接口返回成功（游客能看到购物车里有商品）；
-        - 但数据库 tp_cart 里没有这条记录（因为还没有 user_id）。
+        - 临时车存放在 tp_cart 中（user_id=0 + 当前 session_id），不会写进正式用户购物车。
         """
         api = CartApi(anon_client)
         resp = api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
@@ -169,6 +169,30 @@ class TestCart:
 
         rows = db_client.query("SELECT goods_num FROM tp_cart WHERE id = %s", [cart_id])
         assert int(rows[0]["goods_num"]) == 3, "数据库里的数量没有更新为 3"
+
+    @allure.title("游客可以修改自己会话中的购物车数量（D5 修复后合法路径回归）")
+    @pytest.mark.cart
+    def test_change_num_guest_own_cart(self, anon_client):
+        api = CartApi(anon_client)
+        add_resp = api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
+        check_status(add_resp, 200)
+        check_biz(add_resp, 1, "加入购物车成功")
+
+        rows = db_client.query(
+            "SELECT id, goods_num FROM tp_cart WHERE user_id = 0 AND goods_id = %s "
+            "ORDER BY id DESC LIMIT 1",
+            [SPEC_GOODS_ID],
+        )
+        assert rows, "前置失败：游客临时购物车没有写入 tp_cart"
+        cart_id = int(rows[0]["id"])
+        try:
+            resp = api.change_num(cart_id, 3)
+            check_status(resp, 200)
+            assert resp.body.get("status") == 1, f"游客修改自己的购物车失败：{resp.brief()}"
+            row = db_client.query_one("SELECT goods_num FROM tp_cart WHERE id = %s", [cart_id])
+            assert row is not None and int(row["goods_num"]) == 3, "游客临时购物车数量没有更新为 3"
+        finally:
+            db_client.execute("DELETE FROM tp_cart WHERE id = %s", [cart_id])
 
     @allure.title("删除购物车商品后，数据库记录被清除")
     @pytest.mark.cart

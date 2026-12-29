@@ -5,6 +5,8 @@
 基于 **pytest + requests + Allure** 的接口自动化测试框架，被测对象是本地部署的 **TPSHOP 5.0** 商城（ThinkPHP 5.0，PHP + MySQL）。
 
 > **位置与可移植性（2026-12-28）**：项目现位于 `D:\Data\Projects\tpshop-api-test`（Git 仓库原位迁移，历史与未提交改动均保留）。`start_server.py` 会按自身位置动态定位 `_runtime`，并在启动时注入 `extension_dir`、`error_log`、`session.save_path`，不再依赖 php.ini 里的绝对路径。CI 的 `TPSHOP_ASSETS` 默认值已更新为新位置；若 GitHub 仓库 Variables 曾显式设置该变量，需同步更新。`docs/盘点-执行结果.md`、`docs/交付前检查清单.md` 等早期快照保留旧路径作为历史证据，不代表当前运行位置。
+>
+> **缺陷与回归状态（2026-12-29 最新）**：D4（`ajaxGoodsList` 空片段）与 D5（`Cart::changeNum` 越权）已修复，原两条 strict xfail 已移除；本地全量 **110 passed / 0 xfailed / 0 failed，退出码 0，24.37s**（含新增的登录态越权、游客改自己车两条回归）。详见 [开发修复单](docs/开发修复单.md)、[缺陷清单](docs/缺陷清单.md)。
 
 ## 快速开始（3 步）
 
@@ -70,7 +72,7 @@ tpshop-api-test/
 │   ├── db_client.py        # 数据库工具（查询校验）
 │   ├── data_factory.py     # 测试数据工厂（随机手机号、地址）
 │   └── logger.py           # 日志
-├── testcases/              # 用例层（16 个文件、108 条用例，约 102 个有效场景）
+├── testcases/              # 用例层（16 个文件、110 条用例，含 2 条 D4/D5 回归补强）
 │   ├── conftest.py         # 全局夹具（登录态、账号池、数据清理、健康检查）
 │   ├── test_login.py       # 登录
 │   ├── test_login_data_driven.py  # 数据驱动登录（YAML）

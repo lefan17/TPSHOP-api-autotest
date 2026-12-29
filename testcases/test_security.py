@@ -131,11 +131,6 @@ class TestHorizontalPrivilege:
     @allure.title("游客不能修改他人购物车数量（越权应被拒）")
     @pytest.mark.cart
     @pytest.mark.negative
-    @pytest.mark.xfail(
-        strict=True,
-        reason="被测系统缺陷：Cart::changeNum() 未调用 setUserId()，"
-        "任何人只要拿到 cart_id 就能改别人的购物车数量",
-    )
     def test_idor_change_foreign_cart_forbidden(self, cart_api, anon_client):
         """未登录游客凭 cart_id 改他人购物车数量。
 
@@ -156,6 +151,26 @@ class TestHorizontalPrivilege:
         assert resp.body.get("status") != 1, (
             f"游客改他人购物车应返回业务失败，实际 {resp.body}"
         )
+
+    @allure.title("用户A不能修改用户B的购物车数量（登录态水平越权应被拒）")
+    @pytest.mark.cart
+    @pytest.mark.negative
+    def test_idor_change_foreign_cart_for_logged_in_user_forbidden(self, login_client):
+        uid = _foreign_uid()
+        cart_id = _seed_foreign_cart(uid)
+        try:
+            resp = CartApi(login_client).change_num(cart_id, 7)
+            row = db_client.query_one("SELECT goods_num FROM tp_cart WHERE id=%s", [cart_id])
+            actual = int(row["goods_num"]) if row else None
+            assert actual == 2, (
+                f"越权修改成功：登录用户A把用户B的购物车 {cart_id} 数量从 2 改成了 "
+                f"{actual}（IDOR 漏洞）。响应：{resp.brief()}"
+            )
+            assert resp.body.get("status") != 1, (
+                f"登录用户A改用户B购物车应返回业务失败，实际 {resp.body}"
+            )
+        finally:
+            db_client.execute("DELETE FROM tp_cart WHERE id=%s", [cart_id])
 
     @allure.title("用户A不能取消用户B的订单（越权应被拒）")
     @pytest.mark.order
