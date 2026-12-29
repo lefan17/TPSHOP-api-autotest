@@ -13,7 +13,6 @@ from typing import Any, Dict, Optional
 
 from api.base_api import BaseApi
 from common.http_client import ApiResponse
-from config.settings import cfg
 
 
 class LoginApi(BaseApi):
@@ -22,11 +21,6 @@ class LoginApi(BaseApi):
     def do_login(self, username: str, password: str) -> ApiResponse:
         """提交登录请求（不判断成功失败，交给用例断言）。"""
         return self.post("/do_login", data={"username": username, "password": password})
-
-    def login(self, username: Optional[str] = None, password: Optional[str] = None) -> ApiResponse:
-        """用配置里的测试账号登录。"""
-        account = cfg.account
-        return self.do_login(username or account["username"], password or account["password"])
 
     def logout(self) -> ApiResponse:
         return self.get("/logout")

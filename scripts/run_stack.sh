@@ -20,6 +20,7 @@ import json, yaml
 c = yaml.safe_load(open('config/config.yaml', encoding='utf-8'))['account']
 print(f"export TPSHOP_USERNAME={json.dumps(str(c['username']))}")
 print(f"export TPSHOP_PASSWORD={json.dumps(str(c['password']))}")
+print(f"export TPSHOP_USER_ID={json.dumps(str(c.get('user_id', '')))}")
 PY
 )"
 fi

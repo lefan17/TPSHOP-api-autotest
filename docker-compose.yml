@@ -73,6 +73,7 @@ services:
       TPSHOP_BASE_URL: http://tpshop
       TPSHOP_USERNAME: ${TPSHOP_USERNAME:-}
       TPSHOP_PASSWORD: ${TPSHOP_PASSWORD:-}
+      TPSHOP_USER_ID: ${TPSHOP_USER_ID:-}
       TPSHOP_DB_HOST: mysql
       TPSHOP_DB_PORT: "3306"
       TPSHOP_DB_USER: root

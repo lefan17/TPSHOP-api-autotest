@@ -99,7 +99,7 @@ def login_client() -> HttpClient:
     client = HttpClient()
     login_api = LoginApi(client)
     # 分层约定：api 层只发请求，业务成功断言放在夹具/用例层（原 login_ok 已从 api 层移除）
-    check_biz(login_api.login(), 1, "登陆成功")
+    check_biz(login_api.do_login(cfg.account["username"], cfg.account["password"]), 1, "登陆成功")
     log.info("测试账号登录成功：%s", cfg.account["username"])
     return client
 

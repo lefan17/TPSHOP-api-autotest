@@ -141,15 +141,14 @@ class TestCart:
         check_status(resp, 200)
         assert "购物车" in resp.text, f"购物车页面内容异常：{resp.brief()}"
 
-    @allure.title("负数数量应被拒绝（已知缺陷，预期失败）")
+    @allure.title("负数数量应被拒绝（BUG-001 已修复回归）")
     @pytest.mark.cart
     @pytest.mark.negative
-    @pytest.mark.xfail(reason="已知缺陷：add 接受负数，落库后数量变成 0", strict=True)
     def test_add_cart_negative_num(self, cart_api: CartApi):
-        """实测：传 goods_num=-2 接口返回"加入购物车成功"，数据库数量为 0。
+        """回归：传 goods_num=-2 时接口必须拒绝，不得落库。
 
-        这是被测系统的缺陷。测试用例保留正确期望（应该拒绝），
-        用 xfail 标记：缺陷修复后它会自动变成 XPASS，提醒我们去掉标记。
+        原缺陷（BUG-001）：add 用 empty() 判空放过负数，落库后数量变成 0；
+        修复后 Cart::add 对 !is_numeric($goods_num) || $goods_num < 1 返回失败。
         """
         resp = cart_api.add(SPEC_GOODS_ID, -2, SPEC_ITEM_ID)
 

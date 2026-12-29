@@ -25,6 +25,9 @@ ROOT = Path(__file__).resolve().parent
 APP_DIR = ROOT / "_app" / "www"
 PHP_EXE = ROOT / "_runtime" / "php74" / "php.exe"
 PHP_INI = ROOT / "_runtime" / "php74" / "php.ini"
+PHP_EXT_DIR = ROOT / "_runtime" / "php74" / "ext"
+PHP_ERROR_LOG = ROOT / "_runtime" / "php-error.log"
+PHP_SESSION_DIR = ROOT / "_runtime" / "php-session"
 PID_FILE = ROOT / "_runtime" / "server.pid"
 LOG_FILE = ROOT / "_runtime" / "php-server.log"
 HOST, PORT = "127.0.0.1", 8080
@@ -52,9 +55,14 @@ def start() -> int:
         # CREATE_NO_WINDOW：后台隐藏窗口启动，不打扰用户
         creationflags = subprocess.CREATE_NO_WINDOW
 
+    PHP_SESSION_DIR.mkdir(parents=True, exist_ok=True)
+
     cmd = [
         str(PHP_EXE),
         "-c", str(PHP_INI),
+        "-d", f"extension_dir={PHP_EXT_DIR.as_posix()}",
+        "-d", f"error_log={PHP_ERROR_LOG.as_posix()}",
+        "-d", f"session.save_path={PHP_SESSION_DIR.as_posix()}",
         "-S", f"{HOST}:{PORT}",
         str(APP_DIR / "router.php"),
     ]

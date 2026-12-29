@@ -40,6 +40,12 @@ _rebuild*
 _verify*
 _fix_doc*
 
+# ===== 本地一次性诊断/验收脚本与临时产物（2026-12-29） =====
+_tmp_phase1/
+_inspect_pytest_version.py
+_round5_report_digest.py
+dsh-tpshop-phase1-acceptance-*.py
+
 # ===== 工具/会话产物（不属于项目源码）=====
 .security/
 .agent-teams/

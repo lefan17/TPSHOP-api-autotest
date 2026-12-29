@@ -36,6 +36,7 @@ jobs:
       TPSHOP_BASE_URL: ${{ secrets.TPSHOP_BASE_URL }}
       TPSHOP_USERNAME: ${{ secrets.TPSHOP_USERNAME }}
       TPSHOP_PASSWORD: ${{ secrets.TPSHOP_PASSWORD }}
+      TPSHOP_USER_ID: ${{ secrets.TPSHOP_USER_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

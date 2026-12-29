@@ -1,7 +1,7 @@
 # CI 全量运行手册（self-hosted Windows Runner）
 
 > 应用场景：托管 Runner 的 collect 只能证明“依赖/收集正常”，真实接口全量必须在能访问被测系统的自托管 Runner 上跑。本手册把“从 Runner 离线到拿到一次 success”的全过程写成可执行步骤。
-> 当前状态（2026-12-10）：Runner `tpshop-local` 已注册、标签 `self-hosted/Windows/X64`，但 **offline**；3 个 Secrets 已配置；`_app/_runtime/_libs` 存在；MySQL 种子数据已核（user_id=4575、goods_id=13、规格 24 行）。唯一阻塞是 Runner 未启动。
+> 当前状态（2026-12-29复核）：Runner `tpshop-local` 已注册、标签 `self-hosted/Windows/X64`，但 **offline**；已配置 3 个 Secrets（`TPSHOP_USERNAME` / `TPSHOP_PASSWORD` / `TPSHOP_DB_PASSWORD`），**缺 `TPSHOP_USER_ID`**（模板默认 1，种子账号实际 `user_id=4575`；不补会导致登录、购物车、地址等按 user_id 校验的用例失败）；`_app/_runtime/_libs` 在 `D:\Data\Projects\tpshop-api-test`；MySQL 种子数据已核（user_id=4575、goods_id=13、规格 24 行）。当前阻塞：Runner 离线 + `TPSHOP_USER_ID` Secret 未配置。
 
 ---
 
@@ -11,8 +11,8 @@
 |---|---|---|
 | Runner 在线 | `gh api repos/lefan17/TPSHOP-api-autotest/actions/runners --jq '.runners[] \| {name,status}'` | `status` 为 `online` |
 | Runner 标签 | 同上，查看 `labels` | 含 `self-hosted`、`Windows`、`X64` |
-| Secrets | `gh secret list` | 含 `TPSHOP_USERNAME`、`TPSHOP_PASSWORD`、`TPSHOP_DB_PASSWORD` |
-| 本机资产 | `test -d _app && test -d _runtime && test -d _libs` | 三者都存在（Runner 上路径为 `%TPSHOP_ASSETS%`，默认 `D:\DSH\test-projects\tpshop-api-test`） |
+| Secrets | `gh secret list` | 含 `TPSHOP_USERNAME`、`TPSHOP_PASSWORD`、`TPSHOP_DB_PASSWORD`、`TPSHOP_USER_ID`（与种子库账号 user_id 一致，本机为 4575） |
+| 本机资产 | `test -d _app && test -d _runtime && test -d _libs` | 三者都存在（Runner 上路径为 `%TPSHOP_ASSETS%`，默认 `D:\Data\Projects\tpshop-api-test`；若 GitHub 仓库 Variables 设置过 `TPSHOP_ASSETS`，需同步改为新路径） |
 | 种子数据 | `SELECT COUNT(*) FROM tp_users WHERE user_id=4575` / `FROM tp_goods WHERE goods_id=13` | 均为 1；`tp_spec_goods_price` 中 goods_id=13 有 24 行 |
 | 端口 | `python start_server.py --status` | 未启动时能正常启动；不被其他进程占用 8080 |
 | Allure CLI | `allure --version` | 有版本号；缺失只会影响报告生成（WARN），不阻塞用例 |
@@ -58,7 +58,7 @@ gh run download <run-id> -n tpshop-test-reports
 
 **验收标准**：
 1. run 状态 `completed` / `success`；
-2. 日志出现 `103 passed, 5 xfailed`、`执行结束，退出码 0`；
+2. 日志出现 `106 passed, 2 xfailed`、`执行结束，退出码 0`（2026-12-29 本机全量实测口径；CI 本轮未复跑）；
 3. artifact `tpshop-test-reports` 内含 `reports/junit.xml`、`allure-results`、`allure-report`、`logs/`。
 
 ---

@@ -188,11 +188,11 @@ class TestAddress:
         defaults = [r for r in rows if int(r["is_default"]) == 1]
         assert len(defaults) == 1, f"删除默认地址后应仍有一个默认地址，实际 {len(defaults)} 个"
 
-    @allure.title("省份为非法值时应被拒绝（已知缺陷，预期失败）")
+    @allure.title("省份为非法值时应被拒绝（BUG-002 已修复回归）")
     @pytest.mark.address
     @pytest.mark.negative
-    @pytest.mark.xfail(reason="已知缺陷：省份只校验 >0，不校验地区是否存在", strict=True)
     def test_add_address_invalid_province(self, address_api: AddressApi):
+        """回归：不存在的省份编号必须被拒绝（修复后校验省/市/区存在且层级正确）。"""
         payload = address_payload()
         payload["province"] = "99"
         resp = address_api.save(**payload)

@@ -98,8 +98,8 @@ class TestLogin:
     @pytest.mark.login
     def test_login_keeps_session(self, anon_client):
         api = LoginApi(anon_client)
-        # 分层约定：登录成功由用例层断言（api.login_ok 已移除）
-        check_biz(api.login(), 1, "登陆成功")
+        # 分层约定：登录成功由用例层断言；账号由用例层从配置显式传入
+        check_biz(api.do_login(cfg.account["username"], cfg.account["password"]), 1, "登陆成功")
 
         resp = api.ajax_address_list()
         check_status(resp, 200)
@@ -110,7 +110,7 @@ class TestLogin:
     @pytest.mark.login
     def test_logout(self, anon_client):
         api = LoginApi(anon_client)
-        check_biz(api.login(), 1, "登陆成功")
+        check_biz(api.do_login(cfg.account["username"], cfg.account["password"]), 1, "登陆成功")
 
         resp = api.logout()
         # 退出登录通常是 200 系统提示页或 302 跳转首页

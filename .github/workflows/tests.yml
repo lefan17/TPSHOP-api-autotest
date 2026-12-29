@@ -28,9 +28,10 @@ jobs:
       # 真实口令不入库，从仓库 Settings→Secrets 注入（config/settings.py 会优先读这些环境变量）
       TPSHOP_USERNAME: ${{ secrets.TPSHOP_USERNAME }}
       TPSHOP_PASSWORD: ${{ secrets.TPSHOP_PASSWORD }}
+      TPSHOP_USER_ID: ${{ secrets.TPSHOP_USER_ID }}
       TPSHOP_DB_PASSWORD: ${{ secrets.TPSHOP_DB_PASSWORD }}
       # 本机运行时资产目录（_runtime/_libs 不入库，从这台机器链接进 checkout）
-      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\DSH\test-projects\tpshop-api-test' }}
+      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\Data\Projects\tpshop-api-test' }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -104,8 +105,9 @@ jobs:
     env:
       TPSHOP_USERNAME: ${{ secrets.TPSHOP_USERNAME }}
       TPSHOP_PASSWORD: ${{ secrets.TPSHOP_PASSWORD }}
+      TPSHOP_USER_ID: ${{ secrets.TPSHOP_USER_ID }}
       TPSHOP_DB_PASSWORD: ${{ secrets.TPSHOP_DB_PASSWORD }}
-      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\DSH\test-projects\tpshop-api-test' }}
+      TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\Data\Projects\tpshop-api-test' }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -135,4 +137,3 @@ jobs:
         if: always()
         shell: cmd
         run: docker compose down -v --remove-orphans
-

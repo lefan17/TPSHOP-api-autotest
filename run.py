@@ -103,29 +103,71 @@ def build_allure(results_dir: Path, report_dir: Path) -> Path | None:
     return None
 
 
+# 这些是 pytest 自己的「只看不跑」选项：显式传入时不必等被测服务，也不用生成报告。
+_INFO_OPTIONS = ("--collect-only", "--co", "--help", "-h", "--version")
+
+
+def split_run_args(args: list[str]) -> tuple[list[str], bool, bool, bool]:
+    """分离 run.py 自己的开关，返回 (传给 pytest 的参数, 是否生成报告, 是否允许缺报告, 是否只看不跑)。
+
+    只认 `--` 之前的选项：`--` 之后的内容归 pytest 当位置参数处理。
+    """
+    sep = args.index("--") if "--" in args else len(args)
+    head, tail = args[:sep], args[sep:]
+    want_report = True
+    allow_missing_report = False
+    kept: list[str] = []
+    for arg in head:
+        if arg == "--no-report":
+            want_report = False
+        elif arg == "--allow-missing-report":
+            allow_missing_report = True
+        else:
+            kept.append(arg)
+    info_mode = any(arg in _INFO_OPTIONS for arg in head)
+    return kept + tail, want_report, allow_missing_report, info_mode
+
+
 def main() -> int:
     args = sys.argv[1:]
     banner()
 
-    if not wait_service():
+    args, want_report, allow_missing_report, info_mode = split_run_args(args)
+
+    if not info_mode and not wait_service():
         return 2
 
-    # --no-report 是 run.py 自己的参数，不能传给 pytest，先摘掉
-    want_report = True
-    if "--no-report" in args:
-        args = [a for a in args if a != "--no-report"]
-        want_report = False
+    if info_mode:
+        # --help/-h 会在解析到该选项时立刻执行 pytest_configure，
+        # pytest.ini 的 --clean-alluredir 会清掉 reports/allure-results；
+        # 信息类选项把 allure 目录指到临时目录，避免动到已有的报告结果。
+        import tempfile
 
-    pytest_args = ["testcases", "-p", "no:cacheprovider"] + args
+        info_allure_dir = tempfile.mkdtemp(prefix="tpshop-info-allure-")
+        pytest_args = ["testcases", "-p", "no:cacheprovider", "--alluredir", info_allure_dir] + args
+    else:
+        info_allure_dir = None
+        pytest_args = ["testcases", "-p", "no:cacheprovider"] + args
     print(f"\n[RUN] pytest {' '.join(pytest_args)}\n")
-    code = pytest.main(pytest_args)
+    try:
+        code = pytest.main(pytest_args)
+    finally:
+        if info_allure_dir:
+            import shutil
 
-    if want_report:
-        build_allure(ROOT / "reports" / "allure-results", ROOT / "reports" / "allure-report")
+            shutil.rmtree(info_allure_dir, ignore_errors=True)
+
+    report_ok = True
+    if want_report and not info_mode:
+        report_ok = build_allure(ROOT / "reports" / "allure-results", ROOT / "reports" / "allure-report") is not None
 
     print("\n" + "=" * 78)
     print(f" 执行结束，退出码 {code}（0=全部通过，1=有失败，5=没有收集到用例）")
     print("=" * 78)
+    # 测试失败优先保留 pytest 退出码；测试通过但必需的报告生成失败才返回 3
+    if code == 0 and not report_ok and not allow_missing_report:
+        print("[ERROR] 测试通过，但必需的 Allure 报告生成失败（退出码 3）。如允许缺报告，请加 --allow-missing-report")
+        return 3
     return int(code)
 
 

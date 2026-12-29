@@ -4,6 +4,8 @@
 
 基于 **pytest + requests + Allure** 的接口自动化测试框架，被测对象是本地部署的 **TPSHOP 5.0** 商城（ThinkPHP 5.0，PHP + MySQL）。
 
+> **位置与可移植性（2026-12-28）**：项目现位于 `D:\Data\Projects\tpshop-api-test`（Git 仓库原位迁移，历史与未提交改动均保留）。`start_server.py` 会按自身位置动态定位 `_runtime`，并在启动时注入 `extension_dir`、`error_log`、`session.save_path`，不再依赖 php.ini 里的绝对路径。CI 的 `TPSHOP_ASSETS` 默认值已更新为新位置；若 GitHub 仓库 Variables 曾显式设置该变量，需同步更新。`docs/盘点-执行结果.md`、`docs/交付前检查清单.md` 等早期快照保留旧路径作为历史证据，不代表当前运行位置。
+
 ## 快速开始（3 步）
 
 ```bash
@@ -111,10 +113,10 @@ tpshop-api-test/
 
 仓库内置两个 GitHub Actions 工作流：
 
-- `.github/workflows/api-test.yml`（托管 Runner）：**collect（push / PR 自动跑）** 安装依赖并执行 `pytest --collect-only`，验证依赖、import 与 pytest 配置完好（不依赖被测服务，稳定必绿）；**smoke（手动触发）** 需配置 `TPSHOP_BASE_URL` / `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` 三个 Secrets。
+- `.github/workflows/api-test.yml`（托管 Runner）：**collect（push / PR 自动跑）** 安装依赖并执行 `pytest --collect-only`，验证依赖、import 与 pytest 配置完好（不依赖被测服务，稳定必绿）；**smoke（手动触发）** 需配置 `TPSHOP_BASE_URL` / `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` / `TPSHOP_USER_ID` 四个 Secrets（种子账号 `user_id=4575`，缺 `TPSHOP_USER_ID` 会落回模板默认 1 导致登录/DB 校验失败）。
 - `.github/workflows/tests.yml`（self-hosted Windows Runner）：**仅 `workflow_dispatch` 手动触发**，依赖 Runner 在线与本机 `_app/_runtime/_libs`，执行真实全量。**托管 Runner 只跑 collect，不代表“CI 全量绿”。**
 
-> Docker：`Dockerfile` 可构建测试镜像；`docker-compose.yml` 编排 mysql/tpshop/api-tests，但 `deploy/init/01_tpshop.sql` 种子库未随仓库提供，**compose 全栈当前不可直接复跑**。
+> Docker：`Dockerfile` 可构建测试镜像；`docker-compose.yml` 编排 mysql/tpshop/api-tests；`deploy/init/01_tpshop.sql` 种子库未随仓库提供（2026-12-29 已从旧仓迁入本地活跃仓，但被 `.gitignore` 忽略、不入库），**新克隆仓库的 compose 全栈仍不可直接复跑**。`scripts/run_stack.sh` 会把 `config/config.yaml` 的测试账号（含 `user_id`）导出为 `TPSHOP_USERNAME/PASSWORD/USER_ID`，供 compose 注入容器；若账号数字 ID 不是示例默认的 1，必须让 `TPSHOP_USER_ID` 与种子库一致。
 
 徽章已指向 `lefan17/TPSHOP-api-autotest`；fork 或改名后同步替换 badge 里的 `OWNER/REPO`。
 
