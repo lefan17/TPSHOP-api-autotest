@@ -4,16 +4,26 @@ name: tpshop-api-tests
 #   - 本工作流必须放在「仓库根目录」的 .github/workflows/ 下（GitHub 只认仓库根，放子目录不触发）。
 #   - 被测系统是本地部署的 TPSHOP(PHP 7.4 + MySQL)，无法用 GitHub 托管跑，必须用「自托管 Windows runner」，
 #     且该 runner 上要有：Python 3.12、项目内 _runtime/php74、可连的 MySQL 库 tpshop5.0。
-#   - 所有 run 步骤统一用 shell: cmd（Windows 原生），不依赖 git-bash/WSL：
+#   - 自托管 Windows 作业的 run 步骤统一用 shell: cmd（Windows 原生），不依赖 git-bash/WSL：
 #     本机 self-hosted runner 的 PATH 里 "bash" 会解析到失效的 WSL 存根(C:\Windows\system32\bash.exe)，
 #     用 shell: bash 会在 runner 上直接报 “WSL ... execvpe(/bin/bash) failed”。cmd 最稳。
 #   - 命令与本地等价（见 README「如何运行」）：start_server.py 起服务 → run.py 跑 pytest → allure 报告。
-# 触发方式：仅手动触发。
-# 原因：本工作流跑在自托管 Windows runner 上，该 runner 不在线时 push 触发的 run 会一直
-# queued 不结束（2026-12-09 已实测一次并手动 cancel）。托管 runner 的 collect 门禁由
-# api-test.yml 负责，本文件只在需要跑真实环境全量时手动 workflow_dispatch。
+# main 推送自动全量；手动可选 full / smoke，两者都在真实环境运行。
+# 旧版直接让 push 进入 self-hosted，Runner 离线时会无限 queued。
+# 现在先由托管 runner-preflight 检查在线标签，离线立即报红，再进入自托管全量。
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      suite:
+        description: "真实环境测试范围"
+        type: choice
+        options: [full, smoke]
+      default: full
+
+permissions:
+  contents: read
 
 # 同一分支同一时间只跑一个全量，避免手动连点造成多个 run 一起排队
 concurrency:
@@ -21,15 +31,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  runner-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: 检查在线 Windows X64 Runner（离线快速失败）
+        env:
+          # 官方 REST 要求 Administration:read；GITHUB_TOKEN 的 actions:read 不足。
+          GH_TOKEN: ${{ secrets.TPSHOP_RUNNER_READ_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::缺少 Secret TPSHOP_RUNNER_READ_TOKEN；请配置仅有本仓库 Administration:read 的 fine-grained PAT。"
+            exit 1
+          fi
+          online=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" --jq '[.runners[] | select(.status == "online") | select(([.labels[].name] | index("self-hosted")) != null) | select(([.labels[].name] | index("Windows")) != null) | select(([.labels[].name] | index("X64")) != null)] | length')
+          if [ "$online" -lt 1 ]; then
+            echo "::error::没有在线的 self-hosted/Windows/X64 Runner；取消自动全量，避免任务无限 queued。"
+            exit 1
+          fi
+          echo "在线且标签匹配的 Runner 数：$online"
+
   api-tests:
+    needs: runner-preflight
     runs-on: [ self-hosted, Windows, X64 ]
     timeout-minutes: 30
     env:
+      SUITE: ${{ inputs.suite || 'full' }}
       # 真实口令不入库，从仓库 Settings→Secrets 注入（config/settings.py 会优先读这些环境变量）
       TPSHOP_USERNAME: ${{ secrets.TPSHOP_USERNAME }}
       TPSHOP_PASSWORD: ${{ secrets.TPSHOP_PASSWORD }}
       TPSHOP_USER_ID: ${{ secrets.TPSHOP_USER_ID }}
       TPSHOP_DB_PASSWORD: ${{ secrets.TPSHOP_DB_PASSWORD }}
+      # 本机 8080 已被其他前端项目占用；默认用 8081，可按 Runner 环境覆盖。
+      TPSHOP_PORT: ${{ vars.TPSHOP_PORT || '8081' }}
+      TPSHOP_BASE_URL: ${{ vars.TPSHOP_BASE_URL || 'http://127.0.0.1:8081' }}
+      # 默认严格安装依赖；本机 pip 受限时可由仓库 Variables 显式打开捆绑依赖。
+      TPSHOP_USE_BUNDLED_LIBS: ${{ vars.TPSHOP_USE_BUNDLED_LIBS || 'false' }}
       # 本机运行时资产目录（_runtime/_libs 不入库，从这台机器链接进 checkout）
       TPSHOP_ASSETS: ${{ vars.TPSHOP_ASSETS || 'D:\Data\Projects\tpshop-api-test' }}
     steps:
@@ -48,10 +85,31 @@ jobs:
         run: |
           if not exist config\config.yaml copy config\config.example.yaml config\config.yaml
 
-      - name: 安装依赖（本机 pip 受限时可回退到项目内置 _libs，run.py 会自动加载）
+      - name: 校验被测系统 D4/D5 补丁状态
+        shell: pwsh
+        run: |
+          $output = & .\scripts\apply_tpshop_app_patch.ps1 -Action Status *>&1
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { exit $code }
+          if (($output -join "`n") -notmatch 'OVERALL_STATE=FIXED') {
+              throw "_app 不是预期 FIXED 状态；拒绝在漂移的被测系统上执行门禁。"
+          }
+
+      - name: 安装依赖（默认失败即红；显式启用时才使用 _libs）
         shell: cmd
         run: |
-          python -m pip install -r requirements.txt -r requirements-dev.txt || echo [WARN] pip install failed, fallback to bundled _libs (run.py already adds it to sys.path)
+          if /I "%TPSHOP_USE_BUNDLED_LIBS%"=="true" (
+            echo Using bundled _libs because TPSHOP_USE_BUNDLED_LIBS=true
+          ) else (
+            python -m pip install -r requirements.txt -r requirements-dev.txt || exit /b 1
+          )
+
+      - name: 运行框架单元回归
+        shell: cmd
+        run: |
+          if /I "%TPSHOP_USE_BUNDLED_LIBS%"=="true" set "PYTHONPATH=%CD%\_libs;%PYTHONPATH%"
+          python -m unittest discover -s scripts/tests -v
 
       - name: 启动被测系统并做健康检查
         shell: cmd
@@ -62,7 +120,11 @@ jobs:
       - name: 执行接口用例（JUnit + Allure 双报告）
         shell: cmd
         run: |
-          python run.py --no-report --junitxml=reports/junit.xml
+          if /I "%SUITE%"=="smoke" (
+            python run.py -m smoke --no-report --junitxml=reports/junit.xml
+          ) else (
+            python run.py --no-report --junitxml=reports/junit.xml
+          )
 
       - name: 生成 Allure HTML 报告
         if: always()
@@ -100,6 +162,7 @@ jobs:
   # ---------------------------------------------------------------------
   api-tests-hermetic:
     if: ${{ vars.TPSHOP_DOCKER_CI == 'true' }}
+    needs: runner-preflight
     runs-on: [ self-hosted, Windows, X64 ]
     timeout-minutes: 40
     env:
@@ -116,6 +179,17 @@ jobs:
         shell: cmd
         run: |
           if not exist _app mklink /J _app "%TPSHOP_ASSETS%\_app"
+
+      - name: 校验 hermetic 被测系统 D4/D5 补丁状态
+        shell: pwsh
+        run: |
+          $output = & .\scripts\apply_tpshop_app_patch.ps1 -Action Status *>&1
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { exit $code }
+          if (($output -join "`n") -notmatch 'OVERALL_STATE=FIXED') {
+              throw "_app 不是预期 FIXED 状态；拒绝构建漂移的被测系统镜像。"
+          }
 
       - name: 一条命令起全栈跑全量（退出码即门禁）
         shell: cmd

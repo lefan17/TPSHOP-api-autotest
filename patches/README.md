@@ -55,4 +55,4 @@ git -c core.autocrlf=true apply --reverse patches/tpshop-app-d4-d5.patch
 - 本补丁只改变 `_app/` 下 4 个忽略文件。`_app/` 在 `.gitignore` 中，因此提交 `patches/` 或 `scripts/` 后，Git 工作区不会因此重新外发被测系统源码；新机器要先准备同基线版本的 `_app`，再用 `Status`/`Check` 判断能否应用。
 - 当前 `_app` 已经是 FIXED，直接 `Apply` 会返回 `ALREADY_APPLIED`；要验证基线应用，须在隔离副本里放入 4 个 BASE 备份（本机正是这样验证的）。如果目标机器的 `_app` 与基线哈希不一致，脚本会拒绝，需人工合并，不要 `--force`。
 - 本补丁在应用/回滚后不自动启动服务或跑测试；应用后应按仓库文档启动被测系统并回归测试。本机 2026-12-29 已验证：本地全量 `110 passed / 0 xfailed`；Docker 全栈 `110 passed`；GitHub 自托管完整 CI run `52475935546` success（JUnit 110 tests / 0 failures / 0 errors / 0 skipped，22.113 s）。
-- 补丁文件 SHA-256：`B7101C8363869EF333273C8BED5AEF30D7B4EB4D9E8A79AECCF9D43B7125B08D`。
+- 补丁文件 SHA-256：`B7101C8363869EF333273C8BED5AEF30D7B4EB4D9E8A79AECCF9D43B7125B08D`。该值对应 Git 保存的 LF 字节；脚本会先把 Windows 工作区的 CRLF 归一化再计算，避免同一补丁因换行符误报漂移。

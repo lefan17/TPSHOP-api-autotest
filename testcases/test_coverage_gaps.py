@@ -29,26 +29,8 @@ from api.login_api import LoginApi
 from api.order_api import OrderApi
 from common import db_client
 from common.assert_util import check_biz, check_status
-from common.data_factory import now_ms, unique_suffix
 from data.testdata import MISSING_ORDER_ID
 from config.settings import cfg
-
-
-def _unique_text(prefix: str) -> str:
-    return (prefix + str(now_ms()) + unique_suffix(4))[:20]
-
-
-def _seed_order(uid: int, order_sn: str) -> int:
-    db_client.execute("DELETE FROM tp_order WHERE order_sn=%s", [order_sn])
-    db_client.execute(
-        "INSERT INTO tp_order "
-        "(order_sn,user_id,order_status,pay_status,shipping_status,prom_type,add_time,"
-        "consignee,address,mobile,zipcode,email,shipping_code,shipping_name,pay_code,pay_name) "
-        "VALUES (%s,%s,0,0,0,0,%s,%s,%s,%s,%s,%s,'','','','')",
-        [order_sn, uid, int(now_ms() / 1000), "补齐测试", "补齐测试地址", "13800000000", "100010", "gap@example.com"],
-    )
-    row = db_client.query_one("SELECT order_id FROM tp_order WHERE order_sn=%s", [order_sn])
-    return int(row["order_id"])
 
 
 @allure.feature("覆盖补齐")
@@ -97,19 +79,13 @@ class TestCoverageGaps:
     # ---------------- Order.cancel ----------------
     @allure.title("用户能成功取消自己可取消的订单（cancel_order 正向）")
     @pytest.mark.order
-    def test_order_cancel_positive(self, login_client):
-        user_id = int(cfg.account["user_id"])
-        order_id = _seed_order(user_id, _unique_text("COV"))
-        try:
-            resp = OrderApi(login_client).cancel(order_id)
-            check_biz(resp, 1, "操作成功")
-            status = db_client.scalar(
-                "SELECT order_status FROM tp_order WHERE order_id=%s", [order_id]
-            )
-            assert int(status) == 3, f"取消后订单状态应为3（已取消），实际 {status}"
-        finally:
-            db_client.execute("DELETE FROM tp_order_action WHERE order_id=%s", [order_id])
-            db_client.execute("DELETE FROM tp_order WHERE order_id=%s", [order_id])
+    def test_order_cancel_positive(self, login_client, cancellable_order):
+        resp = OrderApi(login_client).cancel(cancellable_order)
+        check_biz(resp, 1, "操作成功")
+        status = db_client.scalar(
+            "SELECT order_status FROM tp_order WHERE order_id=%s", [cancellable_order]
+        )
+        assert int(status) == 3, f"取消后订单状态应为3（已取消），实际 {status}"
 
     @allure.title("取消不存在的订单返回订单不存在（cancel_order 反向）")
     @pytest.mark.order

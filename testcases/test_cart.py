@@ -63,18 +63,22 @@ class TestCart:
 
     @allure.title("未登录（游客）也可以加购，临时车不写入正式用户购物车")
     @pytest.mark.cart
-    def test_add_cart_guest(self, anon_client):
+    def test_add_cart_guest(self, guest_cart_api: CartApi):
         """TPSHOP 的移动端允许游客把商品放进"临时购物车"（存 session 或 cookie）。
 
         这是产品的真实行为，用例就按真实行为断言：
         - 接口返回成功（游客能看到购物车里有商品）；
         - 临时车存放在 tp_cart 中（user_id=0 + 当前 session_id），不会写进正式用户购物车。
         """
-        api = CartApi(anon_client)
-        resp = api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
+        resp = guest_cart_api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
 
         check_status(resp, 200)
         check_biz(resp, 1, "加入购物车成功")
+
+        session_id = guest_cart_api.client.cookie("PHPSESSID")
+        assert session_id, "游客加购后应建立独立 PHP 会话"
+        guest_rows = db_client.get_guest_cart_items(session_id, SPEC_GOODS_ID)
+        assert len(guest_rows) == 1, "游客加购应只写入当前会话的临时购物车"
 
         rows = db_client.query(
             "SELECT * FROM tp_cart WHERE user_id = %s AND goods_id = %s",
@@ -84,9 +88,8 @@ class TestCart:
 
     @allure.title("未登录也可以查看购物车页面（游客购物车）")
     @pytest.mark.cart
-    def test_cart_index_guest(self, anon_client):
-        api = CartApi(anon_client)
-        resp = api.index()
+    def test_cart_index_guest(self, guest_cart_api: CartApi):
+        resp = guest_cart_api.index()
 
         check_status(resp, 200)
         assert "购物车" in resp.text, f"游客购物车页面内容异常：{resp.brief()}"
@@ -172,27 +175,21 @@ class TestCart:
 
     @allure.title("游客可以修改自己会话中的购物车数量（D5 修复后合法路径回归）")
     @pytest.mark.cart
-    def test_change_num_guest_own_cart(self, anon_client):
-        api = CartApi(anon_client)
-        add_resp = api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
+    def test_change_num_guest_own_cart(self, guest_cart_api: CartApi):
+        add_resp = guest_cart_api.add(SPEC_GOODS_ID, goods_num=1, item_id=SPEC_ITEM_ID)
         check_status(add_resp, 200)
         check_biz(add_resp, 1, "加入购物车成功")
 
-        rows = db_client.query(
-            "SELECT id, goods_num FROM tp_cart WHERE user_id = 0 AND goods_id = %s "
-            "ORDER BY id DESC LIMIT 1",
-            [SPEC_GOODS_ID],
-        )
+        session_id = guest_cart_api.client.cookie("PHPSESSID")
+        assert session_id, "游客加购后应建立独立 PHP 会话"
+        rows = db_client.get_guest_cart_items(session_id, SPEC_GOODS_ID)
         assert rows, "前置失败：游客临时购物车没有写入 tp_cart"
         cart_id = int(rows[0]["id"])
-        try:
-            resp = api.change_num(cart_id, 3)
-            check_status(resp, 200)
-            assert resp.body.get("status") == 1, f"游客修改自己的购物车失败：{resp.brief()}"
-            row = db_client.query_one("SELECT goods_num FROM tp_cart WHERE id = %s", [cart_id])
-            assert row is not None and int(row["goods_num"]) == 3, "游客临时购物车数量没有更新为 3"
-        finally:
-            db_client.execute("DELETE FROM tp_cart WHERE id = %s", [cart_id])
+        resp = guest_cart_api.change_num(cart_id, 3)
+        check_status(resp, 200)
+        assert resp.body.get("status") == 1, f"游客修改自己的购物车失败：{resp.brief()}"
+        row = db_client.query_one("SELECT goods_num FROM tp_cart WHERE id = %s", [cart_id])
+        assert row is not None and int(row["goods_num"]) == 3, "游客临时购物车数量没有更新为 3"
 
     @allure.title("删除购物车商品后，数据库记录被清除")
     @pytest.mark.cart
