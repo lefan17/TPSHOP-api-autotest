@@ -20,12 +20,13 @@
 | 串行 / 并行墙钟比 | 23.471 / 17.876 = 1.3126 ≈ **1.313x**，墙钟下降 **23.8%** | 同一台机器、同一次验收的两份 JUnit |
 | 真并发订单取消 | 串行、并行**两种模式均通过** | `testcases/test_concurrency.py` |
 | 远端 GitHub Actions 全量 | `completed/success`：preflight 3s，`api-tests` 1m36s；远端 JUnit 111/0/0/0、`testsuite time=26.642s`，Allure `total=111/passed=111` | [run 52919068164](https://github.com/lefan17/TPSHOP-api-autotest/actions/runs/52919068164)（`optimize/test-isolation-ci` / `bf32ede`，手动 full） |
+| `main` push 自动全量 | `completed/success`：preflight 3s，`api-tests` 1m42s；远端 JUnit 111/0/0/0、`testsuite time=24.726s`，Allure `total=111/passed=111` | [run 52920830108](https://github.com/lefan17/TPSHOP-api-autotest/actions/runs/52920830108)（`main` / merge commit `0b773d8`） |
 
 口径与边界（不要越界引用）：
 
 - 性能**只主张同机墙钟**对比（串行 vs `-n` 并行），**不主张服务端吞吐提升**；并行时用例耗时总和反而增加。
 - 自动 main 全量门禁需要 Secret `TPSHOP_RUNNER_READ_TOKEN`（fine-grained PAT，仅本仓库 `Administration:read`）。
-- **GitHub Actions 已对最终基线执行并通过**：2026-12-31 run `52919068164` 在自托管 Runner 上 111 条全绿；`api-tests-hermetic`（Docker 全栈）未启用、为 skipped。此前 2026-12-30 run `52773052451`（旧版工作流、110 条、24.47s）仅作历史对照，详见 [CI 全量运行手册](docs/CI全量运行手册.md) 第七节。
+- **GitHub Actions 已对最终基线执行并通过**：2026-12-31 手动 full run `52919068164` 与合并 PR #1 后 `main` push 自动全量 run `52920830108` 均 111 条全绿；`api-tests-hermetic`（Docker 全栈）未启用、为 skipped。`main` 已启用分支保护：需经 PR、必需检查 `依赖安装 + 用例可收集性检查` 且分支保持最新、禁止直接 push/强推/删除（管理员同样受约束）。此前 2026-12-30 run `52773052451`（旧版工作流、110 条、24.47s）仅作历史对照，详见 [CI 全量运行手册](docs/CI全量运行手册.md) 第七节。
 
 ## 快速开始（3 步）
 
@@ -124,7 +125,7 @@ tpshop-api-test/
 | 契约测试 | 核心接口用 JSON Schema 校验响应结构，字段改名/类型变化/缺必填即报警 |
 | 安全专项 | 水平越权（IDOR）+ 未授权访问矩阵 + 参数注入探测 |
 | 并行执行 | pytest-xdist 多进程 + 账号池隔离；只证明数据不互相污染，不证明并发结果正确 |
-| 持续集成 | GitHub Actions：托管 Runner 的 collect + 框架单元门禁（push/PR）；自托管 Runner 手动执行 full/smoke 并校验资产补丁 |
+| 持续集成 | GitHub Actions：托管 Runner 的 collect + 框架单元门禁（push/PR）；自托管 Runner 在 main push 自动执行全量、`workflow_dispatch` 手动 full/smoke，并校验资产补丁 |
 
 ## 详细文档
 

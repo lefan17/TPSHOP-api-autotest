@@ -72,13 +72,14 @@ python perf/compare_baseline.py 基线.json 对比.json    # ΔP95>10% / ΔTPS<-
 | 串行 / 并行墙钟比 | 23.471 / 17.876 = 1.3126 ≈ **1.313x**，墙钟下降 **23.8%** | 同机同一次验收的两份 JUnit |
 | 真并发订单取消 | 串行、并行**两种模式均通过** | `testcases/test_concurrency.py` |
 | 远端 GitHub Actions 全量 | `completed/success`：preflight 3s，`api-tests` 1m36s；远端 JUnit 111/0/0/0、`testsuite time=26.642s`，Allure `total=111/passed=111` | [run 52919068164](https://github.com/lefan17/TPSHOP-api-autotest/actions/runs/52919068164)（`optimize/test-isolation-ci` / `bf32ede`，手动 full） |
+| `main` push 自动全量 | `completed/success`：preflight 3s，`api-tests` 1m42s；远端 JUnit 111/0/0/0、`testsuite time=24.726s`，Allure `total=111/passed=111` | [run 52920830108](https://github.com/lefan17/TPSHOP-api-autotest/actions/runs/52920830108)（`main` / merge commit `0b773d8`） |
 
 口径与边界（不要越界引用）：
 
 - 性能**只主张同机墙钟**（同一台机器、同一份用例集合的串行 vs 并行总耗时），**不主张服务端吞吐提升**；并行时用例耗时总和反而增加。
 - 第 1 节的读链路 TPS/P95 基线是**独立于本节**的历史测量（2026-11-27 现场），不与本节墙钟数字混算。
 - 自动 main 全量门禁需要 Secret `TPSHOP_RUNNER_READ_TOKEN`（fine-grained PAT，仅本仓库 `Administration:read`）。
-- **远端 GitHub Actions 已通过**：2026-12-31 run `52919068164` 在 `optimize/test-isolation-ci` / `bf32ede` 上手动 full，`runner-preflight` 与 `api-tests` 均 success，远端产物 JUnit 111/0/0/0、`testsuite time=26.642s`，Allure `total=111 / passed=111`；`api-tests-hermetic`（Docker 全栈）未启用、为 skipped。此前 2026-12-30 run `52773052451`（旧版工作流、110 条、24.47s）仅作历史对照。详见 `docs/CI全量运行手册.md` 第七节。
+- **远端 GitHub Actions 已通过**：2026-12-31 手动 full run `52919068164`（`optimize/test-isolation-ci` / `bf32ede`，JUnit 111/0/0/0、`testsuite time=26.642s`、Allure 111/111）与合并 PR #1 后 `main` push 自动全量 run `52920830108`（merge commit `0b773d8`，JUnit 111/0/0/0、`testsuite time=24.726s`、Allure 111/111）均 success；`api-tests-hermetic`（Docker 全栈）未启用、为 skipped。`main` 已启用分支保护：需经 PR、必需检查 `依赖安装 + 用例可收集性检查` 且分支保持最新，禁止直接 push/强推/删除（管理员同样受约束）。此前 2026-12-30 run `52773052451`（旧版工作流、110 条、24.47s）仅作历史对照。详见 `docs/CI全量运行手册.md` 第七节。
 
 ## 8. 未覆盖 / 未执行（如实标注）
 - ~~**未跑全量套件耗时**~~ **（历史，2026-11-27 当时状态，已被第 7 节取代）**：当时其它成员正并发重构 test_cart/test_address/conftest，跑全量会与其编辑冲突、数据假红，故未执行。**现已实跑**：111 条串行 23.471s / 并行 17.876s，见第 7 节。

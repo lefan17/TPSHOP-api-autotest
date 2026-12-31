@@ -1,7 +1,7 @@
 # CI 全量运行手册（self-hosted Windows Runner）
 
 > 应用场景：托管 Runner 的 collect 只能证明“依赖/收集正常”，真实接口全量必须在能访问被测系统的自托管 Runner 上跑。本手册把“Runner 未注册/离线 → 注册并上线 → 拿到全量 success”的全过程写成可执行步骤。
-> 当前状态（2026-12-31 更新）：自托管 Runner `tpshop-local` 在线（labels `self-hosted, Windows, X64`）；仓库 Secrets 已齐 `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` / `TPSHOP_DB_PASSWORD` / `TPSHOP_USER_ID=4575` 与 `TPSHOP_RUNNER_READ_TOKEN`（仅本仓库 `Administration:read` 的 fine-grained PAT）。**最新最终基线（111 条）已在远端 GitHub Actions 通过**：run `52919068164`（`optimize/test-isolation-ci` / `bf32ede`，workflow_dispatch full）`completed/success`；`runner-preflight` 3s，`api-tests` 1m36s，远端 JUnit `111 tests / 0 failures / 0 errors / 0 skipped`（`testsuite time=26.642s`），Allure `total=111 / passed=111`，真并发用例在内；`api-tests-hermetic`（Docker）未启用、skipped。2026-12-29 run `52475507179`（旧仓库迁移前记录，head `46ae0e3`，110 条、21.878s）与 2026-12-30 run `52773052451`（当前仓库 main/6007836，旧版工作流、110 条、24.47s）均为历史基线。以下第二节保留重新注册 Runner 的标准步骤，仅在其离线/被移除时执行。**最终验收口径见第七节。**
+> 当前状态（2026-12-31 更新）：自托管 Runner `tpshop-local` 在线（labels `self-hosted, Windows, X64`）；仓库 Secrets 已齐 `TPSHOP_USERNAME` / `TPSHOP_PASSWORD` / `TPSHOP_DB_PASSWORD` / `TPSHOP_USER_ID=4575` 与 `TPSHOP_RUNNER_READ_TOKEN`（仅本仓库 `Administration:read` 的 fine-grained PAT）。**最新最终基线（111 条）已在远端 GitHub Actions 通过**：手动 full run `52919068164` 与合并 PR #1 后 `main` push 自动全量 run `52920830108` 均 `completed/success`（`api-tests-hermetic` Docker 未启用、skipped）；`main` 已启用分支保护（required PR + status check `依赖安装 + 用例可收集性检查`，strict，禁止直接 push/强推/删除）。2026-12-29 run `52475507179`（旧仓库迁移前、110 条、21.878s）与 2026-12-30 run `52773052451`（旧版工作流、110 条、24.47s）均为历史基线。以下第二节保留重新注册 Runner 的标准步骤，仅在其离线/被移除时执行。**最终验收口径见第七节。**
 
 ---
 
@@ -89,16 +89,16 @@ gh run download <run-id> -n tpshop-test-reports
 
 - 被测系统是本地 TPSHOP（PHP 7.4 + MySQL），托管 Runner 无法访问；
 - 托管 Runner 上跑只会得到“连接失败”，没有测试价值；
-- 因此托管侧只保留 `collect + 框架单元` 门禁（push/PR 必绿），full/smoke 统一走自托管 `workflow_dispatch`。
+- 因此托管侧只保留 `collect + 框架单元` 门禁（push/PR 必绿），full/smoke 走自托管测试工作流：main push 自动 full，`workflow_dispatch` 可选 full/smoke。
 
 ## 六、当前结论
 
 - **collect：历史基线在托管 Runner 验证通过**；最新为 2026-12-29 push run `52475485985`（head `46ae0e3`，success）；历史 `52462570790`（head `274eca6`）、`52463616393`（head `22361af`）亦 success。原托管 smoke 已移除，避免缺少 MySQL 时形成虚假备用门禁。
-- **全量（2026-12-29 历史基线，110 条）：已通过**。重新注册自托管 Runner `tpshop-local`（online，标签 `self-hosted/Windows/X64`）、补齐 `TPSHOP_USER_ID=4575` 后，于 2026-12-29 对 head `46ae0e3` 触发 `tests.yml`：run `52475507179` 状态 `completed/success`；JUnit `110 tests / 0 failures / 0 errors / 0 skipped`，用时 21.878s；Allure summary `total=110, passed=110, flakyTests=[], retryTests=[]`；产物 `tpshop-test-reports` 1,800,790 B（含 `reports/junit.xml`、`allure-results`、`allure-report`、`logs/api_automation.log`）。**该 run 对应 110 条的旧用例集合；111 条最终基线的远端结果以第七节的 run `52919068164` 为准。**
+- **全量（2026-12-29 历史基线，110 条）：已通过**。重新注册自托管 Runner `tpshop-local`（online，标签 `self-hosted/Windows/X64`）、补齐 `TPSHOP_USER_ID=4575` 后，于 2026-12-29 对 head `46ae0e3` 触发 `tests.yml`：run `52475507179` 状态 `completed/success`；JUnit `110 tests / 0 failures / 0 errors / 0 skipped`，用时 21.878s；Allure summary `total=110, passed=110, flakyTests=[], retryTests=[]`；产物 `tpshop-test-reports` 1,800,790 B（含 `reports/junit.xml`、`allure-results`、`allure-report`、`logs/api_automation.log`）。**该 run 对应 110 条的旧用例集合；111 条最终基线的远端结果以第七节的 run `52919068164`（手动 full）与 `52920830108`（main push 自动 full）为准。**
 - **修复后本机/Docker 对照（2026-12-29 历史基线）**：本地 110 passed / 0 xfailed（24.37s；最终重跑 21.84s）；Docker 全栈新项目+新卷 110 passed（19.01s）；D4/D5 原 strict xfail 已移除并真实 PASSED，新增登录态越权与游客自己车 2 条回归通过。`_app` 为本地运行时资产不入 Git，自托管 CI 通过本机 `_app` 运行被测系统；GitHub 仓库提交仅含测试与文档。
 - 真连 smoke 不再依赖 `TPSHOP_BASE_URL` Secret，而是在自托管工作流中选择 `suite=smoke`，与全量共用本机服务、数据库和资产预检。
 - 自托管工作流默认在 8081 启动 TPSHOP，并注入对应 `TPSHOP_BASE_URL`，避免本机 Vite 占用 8080 时被健康检查误判；如 Runner 环境变化，可配置同名仓库 Variables 覆盖端口和地址。
-- main 推送会自动进入全量门禁；`runner-preflight` 先通过 GitHub API 检查在线 `self-hosted/Windows/X64` Runner，Secret 缺失或在线数为 0 时直接失败，避免旧版无限 queued。该 API 按[官方文档](https://docs.github.com/en/rest/actions/self-hosted-runners#list-self-hosted-runners-for-a-repository)要求 `Administration:read`，`GITHUB_TOKEN` 的 `actions:read` 不足；需配置 `TPSHOP_RUNNER_READ_TOKEN`（仅本仓库 Administration 只读的 fine-grained PAT），不要写入 YAML 或日志。手动仍可选择 full 或 smoke。**111 条最终基线已通过 2026-12-31 手动 `workflow_dispatch` full 验证（run `52919068164`）；该分支 push 触发的自动全量门禁尚未在合并到 main 后单独验证。**
+- main 推送会自动进入全量门禁；`runner-preflight` 先通过 GitHub API 检查在线 `self-hosted/Windows/X64` Runner，Secret 缺失或在线数为 0 时直接失败，避免旧版无限 queued。该 API 按[官方文档](https://docs.github.com/en/rest/actions/self-hosted-runners#list-self-hosted-runners-for-a-repository)要求 `Administration:read`，`GITHUB_TOKEN` 的 `actions:read` 不足；需配置 `TPSHOP_RUNNER_READ_TOKEN`（仅本仓库 Administration 只读的 fine-grained PAT），不要写入 YAML 或日志。手动仍可选择 full 或 smoke。**111 条最终基线已通过 2026-12-31 手动 `workflow_dispatch` full 验证（run `52919068164`）；PR #1 以 merge commit `0b773d8` 合并后，`main` push 自动全量 run `52920830108` 也已 success（preflight 3s、`api-tests` 1m42s，JUnit 111/0/0/0、`testsuite time=24.726s`，Allure 111/111）。`main` 已启用分支保护：PR 必需、strict 必需检查 `依赖安装 + 用例可收集性检查`、禁止直接 push/强推/删除，管理员同样受约束。**
 
 ---
 
@@ -114,9 +114,10 @@ gh run download <run-id> -n tpshop-test-reports
 | 串行 / 并行墙钟比 | 23.471 / 17.876 = 1.3126 ≈ **1.313x**，墙钟下降 **23.8%** | 同机同一次验收的两份 JUnit |
 | 真并发订单取消 | 串行、并行**两种模式均通过** | `testcases/test_concurrency.py` |
 | 远端 GitHub Actions 全量 | `completed/success`：preflight 3s，`api-tests` 1m36s；远端 JUnit 111/0/0/0、`testsuite time=26.642s`，Allure `total=111/passed=111` | [run 52919068164](https://github.com/lefan17/TPSHOP-api-autotest/actions/runs/52919068164)（`optimize/test-isolation-ci` / `bf32ede`，手动 full） |
+| `main` push 自动全量 | `completed/success`：preflight 3s，`api-tests` 1m42s；远端 JUnit 111/0/0/0、`testsuite time=24.726s`，Allure `total=111/passed=111` | [run 52920830108](https://github.com/lefan17/TPSHOP-api-autotest/actions/runs/52920830108)（`main` / merge commit `0b773d8`） |
 
 口径与边界（不要越界引用）：
 
 - 性能**只主张同机墙钟**对比（串行 vs `-n` 并行），**不主张服务端吞吐提升**；并行时用例耗时总和反而增加。
 - 自动 main 全量门禁需要 Secret `TPSHOP_RUNNER_READ_TOKEN`（fine-grained PAT，仅本仓库 `Administration:read`）；Secret 缺失时 `runner-preflight` 直接失败。
-- **远端 GitHub Actions 已通过**：2026-12-31 run `52919068164` 在 `optimize/test-isolation-ci` / `bf32ede` 上手动 full，`runner-preflight` 与 `api-tests` 均 success，产物 JUnit 111/0/0/0、`testsuite time=26.642s`，Allure `total=111 / passed=111`；`api-tests-hermetic`（Docker 全栈）未启用、为 skipped。此前 2026-12-30 run `52773052451`（main/6007836，旧版工作流、110 条、24.47s）与旧仓库 run `52475507179` 仅作历史对照；本分支的 run `52917589178` 是配置 Secret 前 preflight 按预期失败的留痕。
+- **远端 GitHub Actions 已通过**：2026-12-31 手动 full run `52919068164`（`optimize/test-isolation-ci` / `bf32ede`，preflight 3s、`api-tests` 1m36s，JUnit 111/0/0/0、`testsuite time=26.642s`，Allure 111/111）与合并 PR #1 后 `main` push 自动全量 run `52920830108`（merge commit `0b773d8`，preflight 3s、`api-tests` 1m42s，JUnit 111/0/0/0、`testsuite time=24.726s`，Allure 111/111）均 success；`api-tests-hermetic`（Docker 全栈）未启用、为 skipped。`main` 已启用分支保护：需经 PR、必需检查 `依赖安装 + 用例可收集性检查` 且分支保持最新，禁止直接 push/强推/删除（管理员同样受约束）。此前 2026-12-30 run `52773052451`（旧版工作流、110 条、24.47s）与旧仓库 run `52475507179` 仅作历史对照；run `52917589178` 是配置 Secret 前 preflight 按预期失败的留痕。
