@@ -20,7 +20,7 @@ on:
         description: "真实环境测试范围"
         type: choice
         options: [full, smoke]
-      default: full
+        default: full
 
 permissions:
   contents: read
