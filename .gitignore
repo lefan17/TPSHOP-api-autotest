@@ -48,6 +48,7 @@ dsh-tpshop-phase1-acceptance-*.py
 
 # ===== 工具/会话产物（不属于项目源码）=====
 .security/
+.acl-recovery/
 .agent-teams/
 .codeartsdoer/
 _probe*

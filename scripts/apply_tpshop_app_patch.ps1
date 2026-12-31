@@ -106,7 +106,12 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Host 'ERROR: git is not available in PATH.'
     exit 2
 }
-$actualPatchHash = (Get-FileHash -LiteralPath $patchPath -Algorithm SHA256).Hash.ToUpperInvariant()
+# 记录值对应 Git blob 的 LF 字节。Windows 工作区常被 core.autocrlf
+# 转成 CRLF，直接 Get-FileHash 会把同一份补丁误判为哈希漂移。
+$patchText = [IO.File]::ReadAllText($patchPath)
+$patchCanonical = $patchText -replace "`r`n", "`n"
+$patchBytes = [Text.UTF8Encoding]::new($false).GetBytes($patchCanonical)
+$actualPatchHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($patchBytes))
 Write-Host "PATCH_SHA256=$actualPatchHash"
 if ($actualPatchHash -ne $patchSha256) {
     Write-Host 'ERROR: patch SHA-256 does not match the recorded checksum; refusing to continue.'

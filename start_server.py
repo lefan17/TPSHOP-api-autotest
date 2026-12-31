@@ -14,29 +14,38 @@ PHP 自带内置服务器（php -S），不需要装 Nginx/Apache，适合本地
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+# 环境依赖优先，_libs 仅作末位回退；让 bundled CI 的启动/停止步骤也能导入 requests。
+ROOT = Path(__file__).resolve().parent
+BUNDLED_LIBS = ROOT / "_libs"
+if BUNDLED_LIBS.exists():
+    sys.path.append(str(BUNDLED_LIBS))
+
 import requests
 
-ROOT = Path(__file__).resolve().parent
+HOST = os.getenv("TPSHOP_HOST", "127.0.0.1")
+PORT = int(os.getenv("TPSHOP_PORT", "8080"))
+BASE_URL = f"http://{HOST}:{PORT}"
 APP_DIR = ROOT / "_app" / "www"
 PHP_EXE = ROOT / "_runtime" / "php74" / "php.exe"
 PHP_INI = ROOT / "_runtime" / "php74" / "php.ini"
 PHP_EXT_DIR = ROOT / "_runtime" / "php74" / "ext"
 PHP_ERROR_LOG = ROOT / "_runtime" / "php-error.log"
 PHP_SESSION_DIR = ROOT / "_runtime" / "php-session"
-PID_FILE = ROOT / "_runtime" / "server.pid"
-LOG_FILE = ROOT / "_runtime" / "php-server.log"
-HOST, PORT = "127.0.0.1", 8080
-BASE_URL = f"http://{HOST}:{PORT}"
+PID_FILE = ROOT / "_runtime" / ("server.pid" if PORT == 8080 else f"server-{PORT}.pid")
+LOG_FILE = ROOT / "_runtime" / ("php-server.log" if PORT == 8080 else f"php-server-{PORT}.log")
 
 
 def is_up() -> bool:
+    """确认目标端口是真正的 TPSHOP，而不是 Vite 等其他 HTTP 服务。"""
     try:
-        return requests.get(BASE_URL + "/", timeout=3).status_code < 500
+        resp = requests.get(BASE_URL + "/index.php?s=/Mobile/Goods/ajax_category", timeout=3)
+        return resp.status_code == 200 and isinstance(resp.json(), (dict, list))
     except Exception:
         return False
 

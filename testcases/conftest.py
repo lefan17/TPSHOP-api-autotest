@@ -3,12 +3,14 @@
 pytest 全局夹具（fixture）
 ==========================
 fixture 是 pytest 里"提前准备好东西、用完自动收拾"的机制。
-本文件提供 4 类夹具：
+本文件提供 5 类夹具：
 
 1. anon_client    ：未登录的 HTTP 客户端（测"未登录"场景）
 2. login_client   ：已登录的 HTTP 客户端（整个测试会话复用一次登录）
 3. cart_api       ：购物车接口对象，并在用例前后自动清空购物车，保证用例互不影响
-4. address_api    ：地址接口对象，并在用例后自动删除本次新增的地址
+4. guest_cart_api ：游客购物车接口对象，只按当前 PHP 会话清理自己的临时车
+5. address_api    ：地址接口对象，并在用例后自动删除本次新增的地址
+6. cancellable_order：可取消订单造数，用例后精确清理订单与动作日志
 
 > 初学者理解要点：
 > - scope="session" 的夹具只执行一次，速度快，但要注意"数据不要互相污染"；
@@ -25,6 +27,7 @@ from common import db_client
 from common.assert_util import check_biz
 from common.http_client import HttpClient
 from common.logger import get_logger
+from common.data_factory import now_ms, unique_suffix
 from config.settings import cfg
 
 log = get_logger("conftest")
@@ -40,11 +43,11 @@ def service_health_check():
     没有这个检查时，如果服务没启动，30 条用例会全部连接失败，
     初学者很难看出"其实是服务没开"。这里直接给出可执行的解决办法。
     """
-    url = cfg.url("/")
+    url = cfg.url("/Mobile/Goods/ajax_category")
     try:
-        resp = HttpClient().get("/", allow_redirects=False)
-        if resp.status_code == 0:
-            raise RuntimeError("HTTP 请求失败（连接被拒绝或超时）")
+        resp = HttpClient().get("/Mobile/Goods/ajax_category")
+        if resp.status_code != 200 or not isinstance(resp.json(), (dict, list)):
+            raise RuntimeError(f"目标端口不是可用的 TPSHOP：{resp.brief()}")
     except Exception as exc:
         pytest.exit(
             f"\n[ERROR] 被测系统不可访问：{url}\n"
@@ -56,21 +59,26 @@ def service_health_check():
 
 
 # ----------------------------------------------------------------------
-# 会话级：游客购物车回收
+# 函数级：可取消订单（自带造数与精确清理）
 # ----------------------------------------------------------------------
-@pytest.fixture(scope="session", autouse=True)
-def cleanup_guest_cart():
-    """整轮跑完后回收游客购物车（tp_cart.user_id = 0）。
-
-    游客加购不会写正式用户购物车，但被测系统会在 tp_cart 里留 user_id=0 的行；
-    不清理的话每跑一轮就多几行，越积越多（实测 45 → 58 单调增长）。
-    """
-    yield
+@pytest.fixture()
+def cancellable_order(login_client: HttpClient) -> int:
+    user_id = int(cfg.account["user_id"])
+    order_sn = ("CO" + str(now_ms()) + unique_suffix(4))[:20]
+    db_client.execute(
+        "INSERT INTO tp_order "
+        "(order_sn,user_id,order_status,pay_status,shipping_status,prom_type,add_time,"
+        "consignee,address,mobile,zipcode,email,shipping_code,shipping_name,pay_code,pay_name) "
+        "VALUES (%s,%s,0,0,0,0,%s,%s,%s,%s,%s,%s,'','','','')",
+        [order_sn, user_id, int(now_ms() / 1000), "自动化测试", "自动化测试地址", "13800000000", "100010", "autotest@example.com"],
+    )
+    row = db_client.query_one("SELECT order_id FROM tp_order WHERE order_sn=%s", [order_sn])
+    order_id = int(row["order_id"])
     try:
-        removed = db_client.execute("DELETE FROM tp_cart WHERE user_id = 0")
-        log.info("已回收游客购物车行：%s", removed)
-    except Exception as exc:  # 清理失败不应让整轮结果变红，但必须留痕
-        log.warning("游客购物车回收失败：%s", exc)
+        yield order_id
+    finally:
+        db_client.execute("DELETE FROM tp_order_action WHERE order_id=%s", [order_id])
+        db_client.execute("DELETE FROM tp_order WHERE order_id=%s", [order_id])
 
 
 # ----------------------------------------------------------------------
@@ -84,6 +92,22 @@ def anon_client() -> HttpClient:
     如果整个会话共用一个客户端，"未登录"场景就会被污染。
     """
     return HttpClient()
+
+
+@pytest.fixture()
+def guest_cart_api(anon_client: HttpClient) -> CartApi:
+    """游客车用例结束后，只删除当前 PHPSESSID 拥有的临时车。
+
+    清理异常不再吞掉：失败会让 pytest 明确报告清理错误，避免残留数据
+    悄悄影响后续执行，也不会误删其他 worker 或其他访客的购物车。
+    """
+    yield CartApi(anon_client)
+    session_id = anon_client.cookie("PHPSESSID")
+    if not session_id:
+        log.info("游客用例未产生 PHPSESSID，无游客车需要清理")
+        return
+    removed = db_client.clear_guest_cart(session_id)
+    log.info("已按当前会话回收游客购物车行：%s", removed)
 
 
 # ----------------------------------------------------------------------

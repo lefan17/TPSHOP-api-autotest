@@ -91,6 +91,28 @@ def clear_cart(user_id: int) -> int:
     return execute("DELETE FROM tp_cart WHERE user_id = %s", [user_id])
 
 
+def get_guest_cart_items(session_id: str, goods_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    """只查询当前 PHP 会话的游客车，避免选中其他并行会话的数据。"""
+    if not session_id:
+        return []
+    sql = "SELECT * FROM tp_cart WHERE user_id = 0 AND session_id = %s"
+    args: List[Any] = [session_id]
+    if goods_id is not None:
+        sql += " AND goods_id = %s"
+        args.append(goods_id)
+    return query(sql + " ORDER BY id DESC", args)
+
+
+def clear_guest_cart(session_id: str) -> int:
+    """仅清理当前 PHP 会话的游客车，禁止全局删除 user_id=0。"""
+    if not session_id:
+        return 0
+    return execute(
+        "DELETE FROM tp_cart WHERE user_id = 0 AND session_id = %s",
+        [session_id],
+    )
+
+
 def get_addresses(user_id: int) -> List[Dict[str, Any]]:
     return query(
         "SELECT * FROM tp_user_address WHERE user_id = %s ORDER BY address_id DESC",

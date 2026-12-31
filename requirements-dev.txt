@@ -1,7 +1,8 @@
 # 研发 / CI 额外依赖（运行时依赖见 requirements.txt）
 # 注意：
-#   1) 本项目 php -S 是单进程、且 cart/address 夹具共用固定测试账号(user_id=4575)，
-#      并行会互相清数据，所以 pytest-xdist 默认「不启用」，仅为将来做账号隔离后预留。
-#   2) 本机 pip 受限时无需安装：run.py 会把 _libs 加入 sys.path。
+#   1) 并行执行只验证数据隔离，不代表业务并发正确性；worker 必须配置
+#      account_pool，单账号 TPSHOP_USERNAME 等环境变量仅覆盖串行/master。
+#   2) 默认环境依赖优先，_libs 末位回退；本机 pip 受限时可显式设置
+#      TPSHOP_USE_BUNDLED_LIBS=true 强制使用捆绑依赖。
 pytest-xdist>=3.6
 ruff>=0.6

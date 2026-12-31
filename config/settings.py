@@ -86,28 +86,42 @@ class Settings:
         并行执行（pytest-xdist）时，每个 worker 用账号池里各自独立的账号，
         避免多个进程操作同一账号的购物车 / 地址而互相覆盖（数据竞争）。
         非并行时（worker=master）使用池里第一个。
-        环境变量 TPSHOP_USERNAME/PASSWORD/USER_ID 优先级最高，方便 CI 注入。
+        单账号环境变量只允许覆盖串行/master，避免把全部并行 worker
+        重新覆盖成同一账号；并行运行必须配置 account_pool。
         """
         pool = self._raw.get("account_pool") or []
+        worker = os.getenv("PYTEST_XDIST_WORKER", "master")
+        is_xdist_worker = worker.startswith("gw")
+        if is_xdist_worker and not pool:
+            raise ValueError(
+                "pytest-xdist worker 必须配置至少一个 account_pool 账号，"
+                "不能用单个 account 或 TPSHOP_USERNAME 让所有 worker 共享数据。"
+            )
         if pool:
-            worker = os.getenv("PYTEST_XDIST_WORKER", "master")
-            if worker.startswith("gw"):
+            if is_xdist_worker:
                 try:
                     index = int(worker[2:])
                 except ValueError:
                     index = 0
+                worker_count = int(os.getenv("PYTEST_XDIST_WORKER_COUNT", "0"))
+                if worker_count > len(pool):
+                    raise ValueError(
+                        f"pytest-xdist worker 数({worker_count})超过 account_pool 账号数({len(pool)})；"
+                        "请减少 -n 或补足账号，禁止取模后静默共享账号。"
+                    )
             else:
                 index = 0
             acc = dict(pool[index % len(pool)])
         else:
             acc = dict(self._raw.get("account", {}))
 
-        if os.getenv("TPSHOP_USERNAME"):
-            acc["username"] = os.getenv("TPSHOP_USERNAME")
-        if os.getenv("TPSHOP_PASSWORD"):
-            acc["password"] = os.getenv("TPSHOP_PASSWORD")
-        if os.getenv("TPSHOP_USER_ID"):
-            acc["user_id"] = int(os.getenv("TPSHOP_USER_ID"))
+        if not is_xdist_worker:
+            if os.getenv("TPSHOP_USERNAME"):
+                acc["username"] = os.getenv("TPSHOP_USERNAME")
+            if os.getenv("TPSHOP_PASSWORD"):
+                acc["password"] = os.getenv("TPSHOP_PASSWORD")
+            if os.getenv("TPSHOP_USER_ID"):
+                acc["user_id"] = int(os.getenv("TPSHOP_USER_ID"))
         return acc
 
     # ------------------------------------------------------------------

@@ -25,11 +25,19 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-# 依赖装在项目内的 _libs 目录（本机 pip 受限，见 README），这里手动加进搜索路径
-sys.path.insert(0, str(ROOT / "_libs"))
+# 默认让正常安装的依赖优先；_libs 仅作末位回退。显式设置
+# TPSHOP_USE_BUNDLED_LIBS=true 时才强制使用项目内捆绑依赖。
+BUNDLED_LIBS = ROOT / "_libs"
+USE_BUNDLED_LIBS = os.getenv("TPSHOP_USE_BUNDLED_LIBS", "").lower() in {"1", "true"}
+if BUNDLED_LIBS.exists():
+    if USE_BUNDLED_LIBS:
+        sys.path.insert(0, str(BUNDLED_LIBS))
+    else:
+        sys.path.append(str(BUNDLED_LIBS))
 sys.path.insert(0, str(ROOT))
 
 import pytest  # noqa: E402
@@ -46,6 +54,13 @@ def banner() -> None:
     print(f" 被测地址    : {cfg.base_url}")
     print(f" 测试账号    : {cfg.account['username']}")
     print(f" 数据库      : {cfg.db.get('host')}:{cfg.db.get('port')}/{cfg.db.get('name')}")
+    print(f" 依赖模式    : {'bundled _libs（显式启用）' if USE_BUNDLED_LIBS else '环境依赖优先，_libs 末位回退'}")
+    for package in ("pytest", "requests", "PyYAML", "PyMySQL", "jsonschema", "allure-pytest"):
+        try:
+            dist = metadata.distribution(package)
+            print(f" 依赖 {package:<13}: {dist.version} | {dist.locate_file('')}")
+        except metadata.PackageNotFoundError:
+            print(f" 依赖 {package:<13}: NOT INSTALLED")
     print("=" * 78)
 
 
@@ -53,12 +68,12 @@ def wait_service(timeout: int = 20) -> bool:
     """等被测系统起来；最多等 timeout 秒。"""
     import time
 
-    url = cfg.url("/")
+    url = cfg.url("/Mobile/Goods/ajax_category")
     for i in range(timeout):
         try:
             resp = requests.get(url, timeout=3)
-            if resp.status_code in (200, 301, 302):
-                print(f"[OK] 被测系统可访问：{url}（HTTP {resp.status_code}）")
+            if resp.status_code == 200 and isinstance(resp.json(), (dict, list)):
+                print(f"[OK] TPSHOP 健康检查通过：{url}（HTTP 200 + JSON）")
                 return True
         except Exception:
             pass
@@ -128,6 +143,26 @@ def split_run_args(args: list[str]) -> tuple[list[str], bool, bool, bool]:
     return kept + tail, want_report, allow_missing_report, info_mode
 
 
+def has_explicit_test_path(args: list[str]) -> bool:
+    """只有显式测试路径才替换默认 testcases；选项表达式不算路径。"""
+    skip_next = False
+    for arg in args:
+        if skip_next:
+            skip_next = False
+            continue
+        if arg in ("-k", "-m", "--ignore", "--deselect"):
+            skip_next = True
+            continue
+        if arg.startswith("-"):
+            continue
+        normalized = arg.replace("\\", "/")
+        if normalized == "testcases" or normalized.startswith("testcases/"):
+            return True
+        if Path(arg.split("::", 1)[0]).exists():
+            return True
+    return False
+
+
 def main() -> int:
     args = sys.argv[1:]
     banner()
@@ -137,6 +172,7 @@ def main() -> int:
     if not info_mode and not wait_service():
         return 2
 
+    test_root = [] if has_explicit_test_path(args) else ["testcases"]
     if info_mode:
         # --help/-h 会在解析到该选项时立刻执行 pytest_configure，
         # pytest.ini 的 --clean-alluredir 会清掉 reports/allure-results；
@@ -144,10 +180,10 @@ def main() -> int:
         import tempfile
 
         info_allure_dir = tempfile.mkdtemp(prefix="tpshop-info-allure-")
-        pytest_args = ["testcases", "-p", "no:cacheprovider", "--alluredir", info_allure_dir] + args
+        pytest_args = test_root + ["-p", "no:cacheprovider", "--alluredir", info_allure_dir] + args
     else:
         info_allure_dir = None
-        pytest_args = ["testcases", "-p", "no:cacheprovider"] + args
+        pytest_args = test_root + ["-p", "no:cacheprovider"] + args
     print(f"\n[RUN] pytest {' '.join(pytest_args)}\n")
     try:
         code = pytest.main(pytest_args)

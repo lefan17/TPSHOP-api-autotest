@@ -46,8 +46,8 @@
 
 ## 4. 并发 / 双进程验证的性能与竞争风险
 
-- **吞吐不随并发涨**：单 worker php 一次只处理一个请求，两个 pytest 进程同跑只是**互相排队**，合并墙钟≈串行累加，不会有并行加速。
-- **竞争风险（正确性，不是性能）**：现状 cart_api/address_api 固定用 `user_id=4575` 并全局 `clear_cart(4575)`，两进程并发会**互删对方购物车**→假红（已复现），这是 B 要解决的问题；隔离后每个用例独立 uid，互删消除。
+- **先区分单/多 PHP worker**：单 worker php 一次只处理一个请求，两个 pytest 进程同跑只是互相排队；`PHP_CLI_SERVER_WORKERS>1` 后墙钟可下降。**历史对照（2026-12-31 早前一轮，110 条，已被第 7 节最终验收取代）**：同机实测从 23.016s（串行）降至 16.469s（`-n2`、PHP 4 worker），约 1.40x。**最终验收口径以第 7 节为准（111 条，23.471s → 17.876s，≈1.313x）**。两种口径下并行用例耗时总和都反而增加，因此都不解释为服务端吞吐提升。
+- **竞争风险（正确性，不是性能）**：旧版共享固定账号并全局清车会互删假红；现按 xdist worker 绑定独立账号，游客车按 PHPSESSID 清理，worker 数超过账号池直接失败。xdist 结果只证明隔离，不证明业务并发正确；真并发另由 `test_concurrency.py` 验证。
 - **双实例注意**：两端口各起 php 实例可避免 worker 争抢，但共享同一 MySQL，仍受 DB 行锁影响；并发跑会拉长单进程耗时，属预期。
 
 ## 5. 抖动/波动原因（对照 perf/README.md 第6节）
@@ -60,7 +60,27 @@ python perf/compare_baseline.py 基线.json 对比.json    # ΔP95>10% / ΔTPS<-
 ```
 判回归请用**并发 5/10 档 3 轮中位数**（并发1档 A/A 噪声可达 ±28%/P95+91%，不可作判定）。
 
-## 7. 未覆盖 / 未执行（如实标注）
-- **未跑全量套件耗时**：当前其它成员正并发重构 test_cart/test_address/conftest，此刻跑全量会与其编辑冲突、数据假红，故未执行；请实现者改完后按第 3 节命令实跑填数。
-- **未做双进程/双实例并发实测**：会干扰共享服务与 DB，交验收/自动化成员在改后执行（第 4 节给出预期）。
-- **写接口（下单/支付）压力测试禁止**：http_client 对 POST 也重试(2 次)会重复下单；压测只可压只读 GET。
+## 7. 最终验收（2026-12-31 最新实测）
+
+> 本节是**唯一的最终验收口径**；本文件其余位置出现的 110 条 / 23.016s / 16.469s / 1.40x 均为**历史基线**，保留作演进留痕，不作为验收依据。
+
+| 项 | 实测结果 | 证据 |
+| --- | --- | --- |
+| 框架 unittest | **14 项 OK** | `python -m unittest discover -s scripts/tests` → `Ran 14 tests in 0.020s / OK` |
+| 业务用例（串行） | `tests=111 failures=0 errors=0 skipped=0`，`time=23.471` | `reports/junit-final-serial.xml` |
+| 业务用例（并行） | `tests=111 failures=0 errors=0 skipped=0`，`time=17.876` | `reports/junit-final-parallel.xml` |
+| 串行 / 并行墙钟比 | 23.471 / 17.876 = 1.3126 ≈ **1.313x**，墙钟下降 **23.8%** | 同机同一次验收的两份 JUnit |
+| 真并发订单取消 | 串行、并行**两种模式均通过** | `testcases/test_concurrency.py` |
+| 远端 GitHub Actions 全量 | `completed/success`：preflight 3s，`api-tests` 1m36s；远端 JUnit 111/0/0/0、`testsuite time=26.642s`，Allure `total=111/passed=111` | [run 52919068164](https://github.com/lefan17/TPSHOP-api-autotest/actions/runs/52919068164)（`optimize/test-isolation-ci` / `bf32ede`，手动 full） |
+
+口径与边界（不要越界引用）：
+
+- 性能**只主张同机墙钟**（同一台机器、同一份用例集合的串行 vs 并行总耗时），**不主张服务端吞吐提升**；并行时用例耗时总和反而增加。
+- 第 1 节的读链路 TPS/P95 基线是**独立于本节**的历史测量（2026-11-27 现场），不与本节墙钟数字混算。
+- 自动 main 全量门禁需要 Secret `TPSHOP_RUNNER_READ_TOKEN`（fine-grained PAT，仅本仓库 `Administration:read`）。
+- **远端 GitHub Actions 已通过**：2026-12-31 run `52919068164` 在 `optimize/test-isolation-ci` / `bf32ede` 上手动 full，`runner-preflight` 与 `api-tests` 均 success，远端产物 JUnit 111/0/0/0、`testsuite time=26.642s`，Allure `total=111 / passed=111`；`api-tests-hermetic`（Docker 全栈）未启用、为 skipped。此前 2026-12-30 run `52773052451`（旧版工作流、110 条、24.47s）仅作历史对照。详见 `docs/CI全量运行手册.md` 第七节。
+
+## 8. 未覆盖 / 未执行（如实标注）
+- ~~**未跑全量套件耗时**~~ **（历史，2026-11-27 当时状态，已被第 7 节取代）**：当时其它成员正并发重构 test_cart/test_address/conftest，跑全量会与其编辑冲突、数据假红，故未执行。**现已实跑**：111 条串行 23.471s / 并行 17.876s，见第 7 节。
+- **未做双进程/双实例并发实测**：会干扰共享服务与 DB，交验收/自动化成员在改后执行（第 4 节给出预期）。本节第 7 节的并行数据为 pytest-xdist 单实例多 worker 口径，**不等于**双实例实测。
+- **写接口（下单/支付）压力测试禁止**：当前 http_client 对 POST 读超时已不重试，但连接失败等场景仍可能重试，且压测会放大业务副作用；压测只可压只读 GET。
